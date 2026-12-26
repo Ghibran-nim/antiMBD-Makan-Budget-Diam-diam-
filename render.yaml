@@ -2,6 +2,7 @@ services:
   - type: web
     name: antimbd
     runtime: docker
+    region: singapore
     healthCheckPath: /api/info
     envVars:
       - key: SECRET_KEY

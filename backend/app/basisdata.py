@@ -9,8 +9,9 @@ from . import konfigurasi as k
 
 def buat_mesin(url: str):
     sqlite = url.startswith("sqlite")
-    mesin = create_engine(url, pool_pre_ping=True,
-                          connect_args={"check_same_thread": False, "timeout": 30} if sqlite else {})
+    # prepare_threshold=None: prepared statement tidak cocok dengan pooler Supabase mode transaksi.
+    arg = {"check_same_thread": False, "timeout": 30} if sqlite else {"prepare_threshold": None, "connect_timeout": 15}
+    mesin = create_engine(url, pool_pre_ping=True, connect_args=arg)
     if sqlite:
         @event.listens_for(mesin, "connect")
         def _pragma(kon, _):
@@ -179,7 +180,7 @@ class Klarifikasi(Dasar):
     __tablename__ = "klarifikasi"
     id: Mapped[int] = mapped_column(primary_key=True)
     temuan_id: Mapped[int] = mapped_column(ForeignKey("temuan.id"), index=True)
-    persetujuan_id: Mapped[int] = mapped_column(ForeignKey("persetujuan.id"))
+    persetujuan_id: Mapped[int] = mapped_column(ForeignKey("persetujuan.id"), index=True)
     pertanyaan: Mapped[str] = mapped_column(Text)
     jawaban: Mapped[str | None] = mapped_column(Text)
     data_jawaban: Mapped[dict] = mapped_column(JSON, default=dict)
@@ -209,8 +210,11 @@ class LogAgen(Dasar):
 def siapkan_tabel(m=mesin) -> None:
     Dasar.metadata.create_all(m)
     if m.dialect.name == "postgresql":
-        # Supabase membuka skema public lewat API-nya. RLS tanpa kebijakan menutup akses itu;
-        # aplikasi tetap bisa membaca karena masuk sebagai pemilik tabel.
+        # Supabase membuka skema public lewat API-nya. RLS tanpa kebijakan dan pencabutan hak menutup
+        # akses itu; aplikasi tetap bisa membaca karena masuk sebagai pemilik tabel.
         with m.begin() as kon:
+            peran = kon.scalars(text("SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated')")).all()
             for t in Dasar.metadata.sorted_tables:
                 kon.execute(text(f'ALTER TABLE "{t.name}" ENABLE ROW LEVEL SECURITY'))
+                for r in peran:
+                    kon.execute(text(f'REVOKE ALL ON "{t.name}" FROM {r}'))

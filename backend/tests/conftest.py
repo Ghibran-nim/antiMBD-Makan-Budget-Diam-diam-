@@ -3,7 +3,8 @@ import tempfile
 import time
 from pathlib import Path
 
-os.environ["DATABASE_URL"] = f"sqlite:///{Path(tempfile.mkdtemp(), 'uji.db').as_posix()}"
+# UJI_DATABASE_URL menunjuk PostgreSQL kosong khusus uji; semua isinya akan ditimpa.
+os.environ["DATABASE_URL"] = os.getenv("UJI_DATABASE_URL") or f"sqlite:///{Path(tempfile.mkdtemp(), 'uji.db').as_posix()}"
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["MODE_DEMO"] = "1"
 

@@ -30,6 +30,18 @@ $env:GEMINI_API_KEY = "kunci-anda"
 
 Setelah itu mode AI muncul di halaman Pemeriksaan. Pengaturan lain ada di `.env.example`.
 
+### Memakai Supabase
+
+Di Windows, dengan ID proyek dari alamat dashboard Supabase:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File mulai.ps1 -Supabase ID_PROYEK
+```
+
+Perintah ini meminta kata sandi database, mencari pooler yang tepat, membuat 13 tabel, dan mengisi data demo bila masih kosong. Alamatnya disimpan di `.env`, jadi berikutnya cukup jalankan `mulai.ps1`. Wilayah selain Singapura: `python -m app.hubungkan ID_PROYEK WILAYAH` dari folder `backend`.
+
+Semua tabel memakai Row Level Security dan haknya dicabut dari peran `anon` dan `authenticated`, sehingga tidak bisa dibaca lewat API publik Supabase. Hanya backend yang mengaksesnya.
+
 ## Skenario demo
 
 1. Masuk sebagai **pengawas**, klik **Muat data demo**, lalu **Periksa**. Dari 62 transaksi, 12 ditandai.
@@ -128,11 +140,13 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
+Seluruh uji juga lulus di PostgreSQL 16. Untuk mengulanginya, isi `UJI_DATABASE_URL` dengan database kosong khusus uji; **isinya akan ditimpa**.
+
 Mode AI diuji dengan server Gemini tiruan: pemilihan alat, model yang mencoba membebaskan kasus, kalimat menuduh, batas langkah, dan kuota habis.
 
 ## Deployment
 
-`Dockerfile` memuat antarmuka dan backend dalam satu layanan; `render.yaml` siap dipakai di Render. Isi `DATABASE_URL` dengan alamat PostgreSQL Supabase dari tombol **Connect**, pilih **Session pooler** (port 5432). Tabel dibuat otomatis saat server pertama kali berjalan, dengan Row Level Security aktif sehingga tidak bisa dibaca lewat API publik Supabase. Jalankan satu worker saja, karena kunci jejak audit berada di memori proses.
+`Dockerfile` memuat antarmuka dan backend dalam satu layanan; `render.yaml` siap dipakai di Render. Isi `DATABASE_URL` dengan alamat **Session pooler** dari tombol **Connect** di Supabase. Jalankan satu worker saja, karena kunci jejak audit berada di memori proses.
 
 Untuk data sungguhan, atur `MODE_DEMO=0` dan buat akun dari folder `backend`:
 

@@ -3,7 +3,10 @@ import os
 import secrets
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 AKAR = Path(__file__).resolve().parents[2]
+load_dotenv(AKAR / ".env")  # environment variables yang sudah ada tetap diutamakan
 
 
 def _bool(nama: str, bawaan: bool) -> bool:
@@ -11,7 +14,7 @@ def _bool(nama: str, bawaan: bool) -> bool:
 
 
 def _url_db() -> str:
-    url = os.getenv("DATABASE_URL", f"sqlite:///{(AKAR / 'antimbd.db').as_posix()}")
+    url = os.getenv("DATABASE_URL") or f"sqlite:///{(AKAR / 'antimbd.db').as_posix()}"
     # Supabase/Render memberi awalan postgres://, sedangkan SQLAlchemy butuh nama driver.
     for awalan in ("postgres://", "postgresql://"):
         if url.startswith(awalan):
