@@ -57,7 +57,7 @@ function Nota({ selesai }) {
     e.preventDefault()
     const el = e.currentTarget
     setPesan('')
-    kirim(async () => { const r = await api('/bukti/gambar', { form: new FormData(el) }); setPesan(r.pesan); el.reset(); await selesai() })
+    kirim(async () => { await api('/bukti/gambar', { form: new FormData(el) }); setPesan('Nota tersimpan. Isi datanya di bagian konfirmasi.'); el.reset(); await selesai() })
   }
   return (
     <section><h2>Unggah gambar nota</h2>
@@ -65,7 +65,7 @@ function Nota({ selesai }) {
         <label>ID bukti<input name="kode" required maxLength={60} placeholder="NOTA-063" /></label>
         <p className="kecil">Samakan dengan kolom id_bukti pada transaksi.</p>
         <label>Gambar (PNG, JPG, atau WebP, maks. 6 MB)<input type="file" name="berkas" accept="image/png,image/jpeg,image/webp" required /></label>
-        <button className="utama" disabled={sibuk}>{sibuk ? 'Membaca nota…' : 'Unggah nota'}</button>
+        <button className="utama" disabled={sibuk}>{sibuk ? 'Mengunggah…' : 'Unggah nota'}</button>
         {pesan && <p className="berhasil" role="status">{pesan}</p>}
         <Galat e={galat} />
       </form>
@@ -74,7 +74,6 @@ function Nota({ selesai }) {
 }
 
 function Konfirmasi({ b, selesai }) {
-  const h = b.hasil_baca || {}
   const { sibuk, galat, kirim } = useKirim()
   const simpan = (e) => {
     e.preventDefault()
@@ -84,16 +83,15 @@ function Konfirmasi({ b, selesai }) {
       await selesai()
     })
   }
-  const tanggal = /^\d{4}-\d{2}-\d{2}$/.test(h.tanggal || '') ? h.tanggal : b.tanggal || ''
   return (
     <article className="lembar butuh_bukti"><h3>{b.kode}</h3>
-      <p className="kecil">{b.hasil_baca ? 'Dibaca otomatis. Cocokkan dengan gambar sebelum menyimpan.' : 'Isi sesuai gambar nota.'}</p>
+      <p className="kecil">Isi sesuai gambar nota.</p>
       <LihatBerkas jalur={`/bukti/${b.id}/berkas`} nama={b.nama_berkas} />
       <form onSubmit={simpan}>
-        <label>Nomor nota<input name="nomor_nota" maxLength={80} defaultValue={h.nomor_nota || b.nomor_nota} /></label>
-        <label>Vendor<input name="vendor" required maxLength={160} defaultValue={h.vendor || b.vendor} /></label>
-        <label>Tanggal<input name="tanggal" type="date" defaultValue={tanggal} /></label>
-        <label>Total nota (Rp)<input name="total_nota" type="number" min="0" step="any" required defaultValue={h.total_nota ?? b.total_nota ?? ''} /></label>
+        <label>Nomor nota<input name="nomor_nota" maxLength={80} defaultValue={b.nomor_nota} /></label>
+        <label>Vendor<input name="vendor" required maxLength={160} defaultValue={b.vendor} /></label>
+        <label>Tanggal<input name="tanggal" type="date" defaultValue={b.tanggal || ''} /></label>
+        <label>Total nota (Rp)<input name="total_nota" type="number" min="0" step="any" required defaultValue={b.total_nota ?? ''} /></label>
         <label>Nominal transfer (Rp), bila ada<input name="nominal_transfer" type="number" min="0" step="any" defaultValue={b.nominal_transfer ?? ''} /></label>
         <button className="utama" disabled={sibuk}>Konfirmasi nota</button>
         <Galat e={galat} />

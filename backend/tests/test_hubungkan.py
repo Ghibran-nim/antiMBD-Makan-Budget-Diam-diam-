@@ -33,6 +33,6 @@ def test_sandi_salah_tidak_dicoba_berulang(monkeypatch):
 
 def test_env_lama_dipertahankan(tmp_path):
     f = tmp_path / ".env"
-    f.write_text("GEMINI_API_KEY=x\nSECRET_KEY=lama\nDATABASE_URL=\n", encoding="utf-8")
+    f.write_text("MODE_DEMO=1\nSECRET_KEY=lama\nDATABASE_URL=\n", encoding="utf-8")
     hubungkan.simpan_env(f, {"DATABASE_URL": "baru", "SECRET_KEY": "ganti"})
-    assert f.read_text(encoding="utf-8").split() == ["GEMINI_API_KEY=x", "SECRET_KEY=lama", "DATABASE_URL=baru"]
+    assert f.read_text(encoding="utf-8").split() == ["MODE_DEMO=1", "SECRET_KEY=lama", "DATABASE_URL=baru"]

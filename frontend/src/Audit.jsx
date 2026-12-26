@@ -44,6 +44,7 @@ export function Evaluasi() {
   if (galat) return <Galat e={galat} ulang={muat} />
   if (!data) return <p>Memuat…</p>
   const { uji, jumlah } = data.deteksi.evaluasi
+  const a = data.agen.evaluasi
   const v = [['Aturan saja', uji.aturan], ['Aturan dan model', uji.gabungan]]
   return (
     <>
@@ -59,9 +60,13 @@ export function Evaluasi() {
         <thead><tr><th>Jenis</th>{v.map(([n]) => <th key={n} className="kanan">{n}</th>)}</tr></thead>
         <tbody>{Object.entries(JENIS).map(([k, n]) => <tr key={k}><td>{n}</td>{v.map(([m, x]) => <td key={m} className="kanan">{x.per_jenis[k].replace('/', ' dari ')}</td>)}</tr>)}</tbody>
       </table></div>
-      {data.agen && <><h2>Pemilihan alat</h2>
-        <p>{data.agen.benar} dari {data.agen.kasus} kasus memakai alat yang diharapkan, pada mode {data.agen.mode === 'llm' ? `AI (${data.agen.model})` : 'aturan'}.</p>
-        {data.agen.mode !== 'llm' && <p className="kecil">Mode aturan memakai pemetaan tetap, jadi hasil ini hanya membuktikan alurnya benar. Jalankan evaluasi dengan AI untuk menilai pilihan model bahasa.</p>}</>}
+      <h2>Model agen</h2>
+      <p>Diuji pada {bil(a.kasus.uji)} kasus sintetis yang tidak dipakai saat melatih. Model memilih tes berikutnya berdasarkan hasil tes sebelumnya.</p>
+      <div className="gulir"><table>
+        <thead><tr><th>Pemilih tes</th><th className="kanan">Masalah terungkap</th><th className="kanan">Tes per kasus</th><th className="kanan">Tes yang berguna</th></tr></thead>
+        <tbody>{[['Aturan tetap', a.pemilih.aturan], ['Model terlatih', a.pemilih.model], ['Semua tes dijalankan', a.pemilih.semua]].map(([n, x]) => <tr key={n}><td>{n}</td><td className="kanan">{pct(x.terungkap)}</td><td className="kanan">{bil(x.tes_per_kasus)}</td><td className="kanan">{pct(x.tes_berguna)}</td></tr>)}</tbody>
+      </table></div>
+      <p className="kecil">Tes yang berguna: bagian tes yang menemukan sesuatu. Model juga mengurutkan kasus, tetapi tidak membuang kasus dan tidak menentukan kesimpulan.</p>
     </>
   )
 }

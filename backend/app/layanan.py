@@ -6,7 +6,7 @@ import threading
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from . import aksi, gemini
+from . import aksi
 from .agen import selidiki, usulkan_aksi
 from .alat import Jawaban
 from .audit import catat
@@ -14,6 +14,7 @@ from .basisdata import Klarifikasi, Pemeriksaan, Persetujuan, Sesi, Temuan, Tran
 from .deteksi import deteksi
 from .konteks import Konteks
 from .model import muat_model
+from .otak import fitur_kasus, muat_otak
 
 logger = logging.getLogger("antimbd")
 _kunci_mulai = threading.Lock()
@@ -24,9 +25,8 @@ class Bentrok(Exception):
     pass
 
 
-def buat_llm(mode: str):
-    """Dipisah agar pengujian bisa mengganti klien."""
-    return gemini.Gemini() if mode == "llm" else None
+def pilih_otak(mode: str):
+    return muat_otak() if mode == "model" else None
 
 
 def saring(db: Session, instruksi: str) -> tuple[dict, str]:
@@ -92,13 +92,12 @@ def _kerjakan(pid: int) -> None:
         p = db.get(Pemeriksaan, pid)
         try:
             _isi_pemeriksaan(db, p)
-        except Exception as e:
+        except Exception:
             db.rollback()
-            if not isinstance(e, gemini.GalatLLM):
-                logger.exception("Pemeriksaan %s gagal", pid)
+            logger.exception("Pemeriksaan %s gagal", pid)
             p = db.get(Pemeriksaan, pid)
             p.status = "gagal"
-            p.galat = str(e) if isinstance(e, gemini.GalatLLM) else "Terjadi kesalahan di server. Rinciannya ada di log server."
+            p.galat = "Terjadi kesalahan di server. Rinciannya ada di log server."
             catat(db, "sistem", "galat", f"Pemeriksaan terhenti: {p.galat}", pemeriksaan_id=pid)
 
 
@@ -121,6 +120,9 @@ def _isi_pemeriksaan(db: Session, p: Pemeriksaan) -> None:
             lama.setdefault(t.transaksi_id, set()).update(x["kode"] for x in t.sinyal)
         hasil = [h for h in deteksi(c, muat_model(), lambda t: _cocok(t, s)) if h["sinyal"]]
         baru = [h for h in hasil if not {x["kode"] for x in h["sinyal"]} <= lama.get(h["transaksi"].id, set())]
+        # Model menentukan urutan pemeriksaan saja; tidak ada kasus yang dibuang.
+        for h, p_ in zip(baru, muat_otak().urutan([fitur_kasus(h["transaksi"], h["sinyal"], c) for h in baru])):
+            h["prioritas"] = round(100 * p_)
         for h in sorted(baru, key=lambda h: -h["prioritas"]):
             db.add(Temuan(pemeriksaan_id=p.id, transaksi_id=h["transaksi"].id, sinyal=h["sinyal"], skor_model=h["skor"],
                           terkait=[x.kode for x in h["terkait"]], prioritas=h["prioritas"]))
@@ -129,10 +131,10 @@ def _isi_pemeriksaan(db: Session, p: Pemeriksaan) -> None:
         _langkah(db, p, 2, "selesai", f"{len(baru)} transaksi ditandai, {dari_model} di antaranya oleh model."
                  + (f" {len(hasil) - len(baru)} sudah punya kasus dan dilewati." if len(hasil) > len(baru) else ""))
     _langkah(db, p, 3, "berjalan")
-    llm = buat_llm(p.mode)
+    otak = pilih_otak(p.mode)
     antre = db.scalars(select(Temuan).where(Temuan.pemeriksaan_id == p.id, Temuan.status == "antre").order_by(Temuan.prioritas.desc(), Temuan.id)).all()
     for t in antre:
-        _selidiki_temuan(db, t, c, None, llm)
+        _selidiki_temuan(db, t, c, None, otak)
     n = {x: 0 for x in ("terjelaskan", "butuh_bukti", "perlu_ditinjau")}
     for x in db.scalars(select(Temuan.keluaran).where(Temuan.pemeriksaan_id == p.id)):
         n[x] += 1
@@ -142,18 +144,17 @@ def _isi_pemeriksaan(db: Session, p: Pemeriksaan) -> None:
     _langkah(db, p, 4, "selesai", f"{n['terjelaskan']} terjelaskan, {n['butuh_bukti']} butuh bukti, {n['perlu_ditinjau']} perlu ditinjau. Menunggu keputusan pengawas.")
 
 
-def _selidiki_temuan(db: Session, t: Temuan, c: Konteks, jawaban: Jawaban | None, llm) -> None:
+def _selidiki_temuan(db: Session, t: Temuan, c: Konteks, jawaban: Jawaban | None, otak) -> None:
     tx = next(x for x in c.transaksi if x.id == t.transaksi_id)
-    terkait = [x for x in c.transaksi if x.kode in t.terkait]
 
     def log(jenis, pesan, data):
         catat(db, "agen", jenis, pesan, pemeriksaan_id=t.pemeriksaan_id, temuan_id=t.id, data=data)
 
-    h = selidiki(tx, t.sinyal, terkait, c, jawaban, llm, log)
+    h = selidiki(tx, t.sinyal, c, jawaban, otak, log)
     t.keluaran, t.ringkasan, t.pertanyaan, t.bukti_tes = h["keluaran"], h["ringkasan"], h["pertanyaan"], h["tes"]
     t.status, t.galat = "menunggu_keputusan", None
     aksi.kedaluwarsakan(db, t.id)
-    usul = usulkan_aksi(h, h["tes_utama"], jawaban is not None, t.dana_ditahan)
+    usul = usulkan_aksi(h, h["tes"], jawaban is not None, t.dana_ditahan)
     for u in usul:
         db.add(Persetujuan(temuan_id=t.id, isi_awal=u["isi"], **u))
     log("usulan", f"{tx.kode}: {h['keluaran'].replace('_', ' ')}. " + (
@@ -176,14 +177,13 @@ def _periksa_ulang(tid: int, mode: str) -> None:
                 if x.nama_berkas:  # angka tanpa lampiran tidak dipakai
                     data.update(x.data_jawaban)
             j = Jawaban("\n".join(x.jawaban for x in semua), data, any(x.nama_berkas for x in semua))
-            _selidiki_temuan(db, t, Konteks.dari_db(db), j, buat_llm(mode))
-        except Exception as e:
+            _selidiki_temuan(db, t, Konteks.dari_db(db), j, pilih_otak(mode))
+        except Exception:
             db.rollback()
-            if not isinstance(e, gemini.GalatLLM):
-                logger.exception("Pemeriksaan ulang temuan %s gagal", tid)
+            logger.exception("Pemeriksaan ulang temuan %s gagal", tid)
             t = db.get(Temuan, tid)
             t.status = "gagal"
-            t.galat = str(e) if isinstance(e, gemini.GalatLLM) else "Terjadi kesalahan di server."
+            t.galat = "Terjadi kesalahan di server."
             catat(db, "sistem", "galat", f"Pemeriksaan ulang terhenti: {t.galat}", pemeriksaan_id=t.pemeriksaan_id, temuan_id=tid)
 
 

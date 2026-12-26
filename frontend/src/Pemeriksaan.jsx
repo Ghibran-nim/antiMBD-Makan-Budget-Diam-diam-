@@ -7,7 +7,7 @@ export default function Pemeriksaan({ info }) {
   const { data: p, galat, muat } = useMuat('/pemeriksaan/terakhir', jalan ? 700 : 0)
   const { data: d, muat: muatData } = useMuat('/data')
   const [instruksi, setInstruksi] = useState('Periksa data pengeluaran ini.')
-  const [mode, setMode] = useState(info.llm_tersedia ? 'llm' : 'aturan')
+  const [mode, setMode] = useState('model')
   const aksi = useKirim()
   const ujung = useRef()
   useEffect(() => setJalan(p?.status === 'berjalan'), [p?.status])
@@ -32,8 +32,8 @@ export default function Pemeriksaan({ info }) {
         <div className="baris rapat">
           <label className="sebaris">Mode agen
             <select value={mode} onChange={(e) => setMode(e.target.value)}>
-              <option value="llm" disabled={!info.llm_tersedia}>AI ({info.model_llm || 'belum ada kunci API'})</option>
-              <option value="aturan">Aturan, tanpa AI</option>
+              <option value="model">Model terlatih</option>
+              <option value="aturan">Aturan tetap</option>
             </select>
           </label>
           {info.mode_demo && <button type="button" onClick={muatDemo} disabled={aksi.sibuk || jalan}>Muat data demo</button>}
@@ -54,7 +54,7 @@ export default function Pemeriksaan({ info }) {
               <div className="galat" role="alert">
                 <p>{p.galat} Kasus yang sudah diselidiki tetap tersimpan.</p>
                 <button onClick={() => lanjut(p.mode)} disabled={aksi.sibuk}>Coba lagi</button>
-                {p.mode === 'llm' && <button onClick={() => lanjut('aturan')} disabled={aksi.sibuk}>Lanjutkan tanpa AI</button>}
+                {p.mode === 'model' && <button onClick={() => lanjut('aturan')} disabled={aksi.sibuk}>Lanjutkan dengan aturan tetap</button>}
               </div>
             )}
             {p.status === 'selesai' && (
@@ -65,7 +65,7 @@ export default function Pemeriksaan({ info }) {
           </section>
           <section>
             <h2>Langkah agen</h2>
-            <p className="kecil">Mode {p.mode === 'llm' ? 'AI' : 'aturan'}, dimulai {jam(p.mulai)}</p>
+            <p className="kecil">Mode {p.mode === 'model' ? 'model terlatih' : 'aturan tetap'}, dimulai {jam(p.mulai)}</p>
             <ol className="log" ref={ujung} tabIndex={0} aria-label="Langkah agen">
               {p.log.map((l) => <li key={l.id} className={l.jenis}><span>{NAMA_LOG[l.jenis] || l.jenis}</span><p>{l.pesan}</p></li>)}
             </ol>
@@ -75,4 +75,4 @@ export default function Pemeriksaan({ info }) {
     </>
   )
 }
-export const NAMA_LOG = { rencana: 'Rencana', alat: 'Alat', usulan: 'Usulan', pagar: 'Pagar', galat: 'Galat', aksi: 'Aksi', keputusan: 'Keputusan', jawaban: 'Jawaban', instruksi: 'Instruksi', data: 'Data' }
+export const NAMA_LOG = { rencana: 'Rencana', model: 'Model', alat: 'Alat', usulan: 'Usulan', pagar: 'Pagar', galat: 'Galat', aksi: 'Aksi', keputusan: 'Keputusan', jawaban: 'Jawaban', instruksi: 'Instruksi', data: 'Data' }

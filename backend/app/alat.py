@@ -84,6 +84,9 @@ def hitung_biaya_per_penerima(t, c: Konteks, j: Jawaban | None):
         if j:
             return _belum_selesai(j, "Biaya per penerima tidak bisa dibandingkan.", tanya)
         return _hasil("data_kurang", "Biaya per penerima tidak bisa dibandingkan karena data acuan belum lengkap.", tanya)
+    pasar, n = c.harga_pembanding(t)
+    acuan = max(c.acuan_untuk(t).harga, pasar if n >= 2 else 0, (j.angka("harga_pembanding") if j else None) or 0)
+    rh = t.harga_satuan / acuan
     biaya = t.total / t.jumlah_penerima
     data = dict(rasio_harga=round(rh, 3), rasio_jumlah=round(rk, 3), rasio_gabungan=round(rh * rk, 3), biaya_per_penerima=round(biaya))
     if rh * rk <= 1.2:
@@ -169,7 +172,19 @@ ALAT = {
     "cek_anggaran": (cek_anggaran, "Bandingkan belanja kumulatif kategori dengan pagu."),
     "cek_kelengkapan_bukti": (cek_kelengkapan_bukti, "Periksa keberadaan nota dan kebenaran perkalian."),
 }
-# Tes minimum untuk tiap sinyal. Agen LLM boleh menambah, tetapi tidak boleh menyimpulkan 'terjelaskan' tanpa ini.
+
+
+def masalah(nilai: dict[str, str]) -> set[str]:
+    """Alat yang menemukan sesuatu, tanpa menghitung dua kali akar masalah yang sama."""
+    ada = {a for a, n in nilai.items() if n != "wajar"}
+    if ada & {"kueri_harga_acuan", "kueri_kebutuhan_penerima"}:
+        ada.discard("hitung_biaya_per_penerima")
+    if "cek_kelengkapan_bukti" in ada:  # nota yang tidak ada otomatis tidak bisa dibandingkan
+        ada -= {a for a in ("cari_nota_serupa", "cocokkan_transfer") if nilai.get(a) == "data_kurang"}
+    return ada
+
+
+# Tes minimum untuk tiap sinyal. Model boleh menambah tes lain, tetapi tidak bisa melewatkan ini.
 ALAT_WAJIB = {
     "harga_tinggi": "kueri_harga_acuan", "jumlah_berlebih": "kueri_kebutuhan_penerima", "nota_ganda": "cari_nota_serupa",
     "selisih_transfer": "cocokkan_transfer", "transaksi_pecah": "kueri_transaksi_vendor", "lewat_anggaran": "cek_anggaran",
