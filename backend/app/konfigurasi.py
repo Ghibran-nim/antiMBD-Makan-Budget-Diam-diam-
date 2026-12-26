@@ -26,6 +26,9 @@ DATABASE_URL = _url_db()
 # Tanpa SECRET_KEY, sesi masuk hangus setiap server dimulai ulang (aman untuk lokal).
 SECRET_KEY = os.getenv("SECRET_KEY") or secrets.token_hex(32)
 MODE_DEMO = _bool("MODE_DEMO", True)
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-helium").strip()
+GEMINI_URL = os.getenv("GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
 ASAL_CORS = [a.strip() for a in os.getenv("ASAL_CORS", "").split(",") if a.strip()]
 
 MAKS_LANGKAH_AGEN = int(os.getenv("MAKS_LANGKAH_AGEN", "6"))

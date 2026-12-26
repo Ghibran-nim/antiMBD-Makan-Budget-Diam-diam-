@@ -20,24 +20,17 @@ python3 -m venv .venv && .venv/bin/pip install -r backend/requirements.txt
 
 Buka http://localhost:8000. Dua tombol di halaman masuk adalah akun demo.
 
-### AI yang dilatih sendiri
+### Mengaktifkan AI
 
-Semua model dilatih di proyek ini, berjalan lokal, dan tidak membutuhkan kunci API atau kuota. Data pengeluaran tidak dikirim ke layanan AI luar.
+Tanpa kunci API, agen berjalan dalam **mode aturan**: alat dipilih dari pemetaan tetap dan data nota diisi manual. Untuk memakai Gemini:
 
-| Model | Tugas | Dilatih dengan |
-| --- | --- | --- |
-| Isolation Forest | Menandai gabungan harga dan jumlah yang tidak biasa | 3.000 transaksi normal sintetis |
-| Random Forest pemilih tes | Menentukan tes berikutnya dari hasil tes sebelumnya, dan kapan berhenti | 3.060 kasus sintetis beserta hasil kedelapan tesnya |
-| Random Forest pengurut | Menentukan kasus yang diperiksa lebih dulu | Kasus yang sama |
-
-Bobotnya ada di `backend/app/*.joblib`. Untuk melatih ulang, jalankan dari folder `backend`:
-
-```bash
-python -m skrip.latih_evaluasi   # detektor
-python -m skrip.latih_agen       # agen, sekitar 1 menit
+```powershell
+powershell -ExecutionPolicy Bypass -File mulai.ps1 -Gemini
 ```
 
-Kesimpulan, ringkasan, dan pertanyaan disusun dari hasil tes dengan aturan yang bisa dijelaskan, bukan ditulis model. Data nota diisi pengguna sambil melihat gambarnya. Mode **Aturan tetap** disediakan sebagai pembanding.
+Perintah ini meminta kunci API, memeriksanya, lalu menyimpannya di `.env`. Di sistem lain, isi `GEMINI_API_KEY` di `.env`. Dalam mode AI, data kasus yang diselidiki dan gambar nota dikirim ke Google; gunakan data fiktif untuk demo.
+
+Setelah itu mode AI muncul di halaman Pemeriksaan. Pengaturan lain ada di `.env.example`.
 
 ### Memakai Supabase
 
@@ -93,13 +86,12 @@ flowchart LR
 | Backend | FastAPI | Satu bahasa dengan model; validasi masukan bawaan |
 | Basis data | SQLite lokal, PostgreSQL lewat `DATABASE_URL` | Lokal tanpa pemasangan; skema sama. Berkas disimpan di basis data, jadi tidak hilang saat server diganti |
 | Model | Isolation Forest | Cukup dilatih dengan transaksi normal, tanpa label kecurangan |
-| Agen | Random Forest pemilih tes, dilatih sendiri | Tanpa biaya dan kuota, data tidak keluar, dan setiap pilihan punya angka peluang yang tercatat |
+| Agen | Gemini *function calling*, dengan cadangan mode aturan | Demo tetap berjalan saat kuota habis |
 
 | Berkas di `backend/app` | Isi |
 | --- | --- |
 | `deteksi.py`, `model.py`, `konteks.py` | Aturan, model, dan hitungan bersama |
 | `alat.py` | Alat agen |
-| `otak.py` | Model agen: fitur, pelatihan, pemilihan tes |
 | `agen.py` | Perulangan agen, kesimpulan, pagar pengaman |
 | `aksi.py` | Gerbang persetujuan, satu-satunya tempat aksi dijalankan |
 | `layanan.py` | Pemeriksaan di latar belakang, lanjut setelah gagal |
@@ -110,8 +102,9 @@ flowchart LR
 - Agen tidak punya alat untuk mengirim, menahan, atau menutup. Agen hanya membuat usulan; `aksi.jalankan` menolak apa pun yang belum disetujui pengawas.
 - Pengawas dapat menyetujui, mengubah, atau menolak. Isi awal usulan tetap tersimpan.
 - Peran dipisah: pencatat mengunggah dan menjawab, pengawas memeriksa dan memutuskan. Pemeriksaan peran dilakukan di backend.
-- Model hanya memilih apa yang diperiksa. Tes wajib untuk setiap sinyal selalu dijalankan, jadi model yang keliru tidak bisa meloloskan kasus.
-- Model dibatasi 6 tes per kasus.
+- Model bahasa boleh lebih berhati-hati daripada hasil alat, tetapi tidak boleh lebih longgar. Tes wajib yang terlewat dijalankan otomatis, dan kalimat yang menuduh diganti ringkasan netral.
+- Isi nota dan keterangan dikirim ke model sebagai data. Kalaupun model terpengaruh, pagar di atas dan gerbang persetujuan tetap berlaku.
+- Agen dibatasi 6 langkah per kasus.
 - Angka pada jawaban pencatat hanya dihitung bila ada lampiran. Sistem **tidak memeriksa keaslian lampiran**; pengawas harus membukanya.
 
 ## Format CSV
@@ -127,30 +120,18 @@ Contoh lengkap ada di `data/demo`. Pemisah koma atau titik koma, tanggal `YYYY-M
 | Aturan saja | 0,710 | 0,790 | 4,6% |
 | Aturan + model | 0,716 | 0,935 | 5,3% |
 
-Pemilihan tes pada 1.079 kasus uji sintetis:
-
-| Pemilih | Masalah terungkap | Tes per kasus | Tes yang berguna |
-| --- | --- | --- | --- |
-| Aturan tetap | 89,8% | 1,06 | 96,5% |
-| **Model terlatih** | **96,0%** | 1,14 | 96,7% |
-| Semua tes dijalankan | 100% | 8,00 | 14,3% |
-
-Kelebihan model datang dari masalah tambahan yang tidak disebut sinyal, misalnya pagu yang sudah lama terlampaui pada kasus nota ganda.
-
 Yang perlu disampaikan jujur saat presentasi:
 
 - Data dibuat dengan pembangkit yang ditulis bersama aturannya, jadi angkanya kemungkinan lebih baik daripada di dunia nyata. Mintalah anggota yang tidak membuat model menyusun kasus uji tambahan.
 - Kenaikan recall hampir seluruhnya datang dari satu jenis anomali: harga dan jumlah yang masing-masing masih di bawah ambang.
 - Versi pertama model memakai lima fitur dan tidak menambah manfaat apa pun. Tiga fitur yang sudah dicakup aturan dibuang berdasarkan data validasi, toleransi transfer dinaikkan ke Rp6.500, lalu kumpulan uji diganti dengan benih baru sebelum dinilai lagi.
-
-- Pengurut mencapai AUC 0,98, tetapi label dan datanya berasal dari pembangkit yang sama. Anggap itu bukti bahwa pelatihannya berjalan, bukan ukuran di dunia nyata.
-- Hasil pertama model agen adalah 97% berbanding 64%, dan ternyata menghitung akar masalah yang sama dua kali. Definisinya diperbaiki, model dilatih ulang, dan kumpulan uji diganti.
+- Pemilihan alat 20/20 adalah hasil mode aturan, yang memakai pemetaan tetap. **Mode AI belum dinilai** karena membutuhkan kunci API.
 
 Mengulang evaluasi, dari folder `backend`:
 
 ```bash
 python -m skrip.latih_evaluasi
-python -m skrip.latih_agen
+python -m skrip.evaluasi_agen --llm   # memakai kuota Gemini
 ```
 
 ## Pengujian
@@ -163,7 +144,7 @@ python -m pytest
 
 Seluruh uji juga lulus di PostgreSQL 16. Untuk mengulanginya, isi `UJI_DATABASE_URL` dengan database kosong khusus uji; **isinya akan ditimpa**.
 
-Termasuk uji bahwa model yang rusak sekalipun tidak bisa meloloskan kasus.
+Mode AI diuji dengan server Gemini tiruan: pemilihan alat, model yang mencoba membebaskan kasus, kalimat menuduh, batas langkah, dan kuota habis.
 
 ## Deployment
 

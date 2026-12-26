@@ -1,7 +1,8 @@
 # Menyiapkan dan menjalankan antiMBD di Windows.
 #   mulai.ps1                      memakai SQLite, atau database di berkas .env
 #   mulai.ps1 -Supabase REF        menghubungkan ke Supabase dulu; REF adalah ID proyek
-param([string]$Supabase)
+#   mulai.ps1 -Gemini              memasukkan kunci API Gemini dulu
+param([string]$Supabase, [switch]$Gemini)
 $ErrorActionPreference = 'Stop'
 $akar = $PSScriptRoot
 # Venv ditaruh di path pendek karena pemasangan gagal bila path proyek terlalu panjang.
@@ -23,9 +24,12 @@ if (-not (Test-Path "$akar\frontend\dist\index.html")) {
     if ($LASTEXITCODE) { throw 'npm run build gagal.' }
     Pop-Location
 }
-if ($Supabase) {
+$sambungan = @()
+if ($Supabase) { $sambungan += $Supabase }
+if ($Gemini) { $sambungan += 'gemini' }
+foreach ($s in $sambungan) {
     Push-Location "$akar\backend"
-    & $py -m app.hubungkan $Supabase
+    & $py -m app.hubungkan $s
     $gagal = $LASTEXITCODE
     Pop-Location
     if ($gagal) { exit 1 }

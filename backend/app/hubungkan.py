@@ -1,6 +1,9 @@
-"""Menghubungkan aplikasi ke Supabase:  python -m app.hubungkan ID_PROYEK [WILAYAH]
+"""Menyimpan koneksi ke .env.
 
-Kata sandi diketik di terminal, tidak ditampilkan, dan hanya disimpan di .env.
+  python -m app.hubungkan ID_PROYEK [WILAYAH]   Supabase
+  python -m app.hubungkan gemini                kunci API Gemini
+
+Kata sandi dan kunci diketik di terminal, tidak ditampilkan, dan hanya disimpan di .env.
 """
 import getpass
 import os
@@ -9,6 +12,7 @@ import secrets
 import sys
 from urllib.parse import quote
 
+import httpx
 import psycopg
 
 
@@ -30,12 +34,39 @@ def cari_pooler(ref: str, wilayah: str, sandi: str) -> str:
 def simpan_env(berkas, nilai: dict) -> None:
     baris = berkas.read_text(encoding="utf-8").splitlines() if berkas.exists() else []
     lama = {b.split("=", 1)[0].strip() for b in baris if "=" in b and b.split("=", 1)[1].strip()}
-    nilai = {k: v for k, v in nilai.items() if k == "DATABASE_URL" or k not in lama}
+    nilai = {k: v for k, v in nilai.items() if k != "SECRET_KEY" or k not in lama}
     baris = [b for b in baris if b.split("=", 1)[0].strip() not in nilai]
     berkas.write_text("\n".join(baris + [f"{k}={v}" for k, v in nilai.items()]) + "\n", encoding="utf-8")
 
 
+def cek_gemini(kunci: str) -> str:
+    """Kosong bila kunci dan model bisa dipakai; memanggil info model, jadi tidak memakai kuota teks."""
+    from . import konfigurasi as k
+    try:
+        r = httpx.get(f"{k.GEMINI_URL}/models/{k.GEMINI_MODEL}", headers={"x-goog-api-key": kunci}, timeout=20)
+    except httpx.HTTPError as e:
+        return f"Layanan Gemini tidak terjangkau ({type(e).__name__})."
+    if r.status_code == 200:
+        return ""
+    if r.status_code == 404:
+        return f"Model {k.GEMINI_MODEL} tidak tersedia untuk kunci ini. Atur GEMINI_MODEL di .env."
+    return f"Kunci ditolak Gemini (HTTP {r.status_code}). Periksa kembali kuncinya."
+
+
+def gemini() -> None:
+    from . import konfigurasi as k
+    kunci = getpass.getpass("Kunci API Gemini (tidak terlihat saat ditempel): ").strip()
+    if not re.fullmatch(r"[\w.-]{20,200}", kunci):
+        sys.exit("Isian ini tidak berbentuk kunci API.")
+    if galat := cek_gemini(kunci):
+        sys.exit(galat)
+    simpan_env(k.AKAR / ".env", {"GEMINI_API_KEY": kunci})
+    print(f"Kunci tersimpan di .env. Agen memakai {k.GEMINI_MODEL}.")
+
+
 def main() -> None:
+    if sys.argv[1:] == ["gemini"]:
+        return gemini()
     if len(sys.argv) not in (2, 3) or not re.fullmatch(r"[a-z]{20}", sys.argv[1]):
         sys.exit(__doc__)
     wilayah = sys.argv[2] if len(sys.argv) == 3 else "ap-southeast-1"

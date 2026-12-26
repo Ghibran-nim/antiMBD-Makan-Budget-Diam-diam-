@@ -83,8 +83,9 @@ class Bukti(Dasar):
     total_nota: Mapped[float | None] = mapped_column(Float)
     nominal_transfer: Mapped[float | None] = mapped_column(Float)
     nominal_pengembalian: Mapped[float] = mapped_column(Float, default=0)
-    # dikonfirmasi: boleh dipakai aturan. perlu_konfirmasi: isi nota belum dicek orang.
+    # dikonfirmasi: boleh dipakai aturan. perlu_konfirmasi: hasil baca gambar belum dicek orang.
     status_baca: Mapped[str] = mapped_column(String(30), default="dikonfirmasi")
+    hasil_baca: Mapped[dict | None] = mapped_column(JSON)
     nama_berkas: Mapped[str | None] = mapped_column(String(200))
     tipe_berkas: Mapped[str | None] = mapped_column(String(60))
     isi_berkas: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
@@ -124,7 +125,7 @@ class Pemeriksaan(Dasar):
     __tablename__ = "pemeriksaan"
     id: Mapped[int] = mapped_column(primary_key=True)
     instruksi: Mapped[str] = mapped_column(String(500))
-    mode: Mapped[str] = mapped_column(String(20))  # model | aturan
+    mode: Mapped[str] = mapped_column(String(20))  # llm | aturan
     status: Mapped[str] = mapped_column(String(20), default="berjalan")  # berjalan | selesai | gagal
     rencana: Mapped[list] = mapped_column(JSON, default=list)
     ringkasan: Mapped[dict] = mapped_column(JSON, default=dict)

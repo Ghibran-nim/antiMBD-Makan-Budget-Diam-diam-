@@ -120,30 +120,3 @@ def buat_kumpulan(nama: str) -> dict:
         for j in isi:
             p.anomali(j)
     return {"konteks": p.konteks(), "label": p.label}
-
-
-def buat_kasus_agen(benih: int, n: int = 1500) -> dict:
-    """Data untuk model agen: anomali lebih sering, bisa bertumpuk, dan datanya tidak selalu lengkap."""
-    p, r = _Pembuat(benih, date(2026, 1, 1), 300), random.Random(benih + 1)
-    while len(p.t) < n:
-        if len(p.t) > 30 and r.random() < 0.18:
-            p.anomali(r.choice(JENIS_ANOMALI))
-        else:
-            p.normal()
-    for t, b in zip(p.t, p.b):
-        x = r.random()
-        if x < 0.02:
-            t.kode_bukti, p.label[t.id] = "", "bukti_kurang"
-        elif x < 0.04:
-            t.total = round(t.total * r.uniform(1.05, 1.3))
-            b.nominal_transfer, p.label[t.id] = t.total, "hitungan"
-        elif x < 0.06:
-            b.nominal_transfer, p.label[t.id] = t.total * r.uniform(1.03, 1.3), "selisih"
-        elif x < 0.07:
-            t.jumlah_penerima = None
-    c = p.konteks()
-    for kunci in r.sample(sorted(c.anggaran), 6):  # sebagian pagu terlampaui
-        c.anggaran[kunci] *= r.uniform(0.6, 0.8)
-    for kunci in r.sample(sorted(c.acuan), 1):  # satu barang tanpa harga acuan
-        del c.acuan[kunci]
-    return {"konteks": c, "label": p.label}

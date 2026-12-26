@@ -184,7 +184,7 @@ def masalah(nilai: dict[str, str]) -> set[str]:
     return ada
 
 
-# Tes minimum untuk tiap sinyal. Model boleh menambah tes lain, tetapi tidak bisa melewatkan ini.
+# Tes minimum untuk tiap sinyal. Agen LLM boleh menambah, tetapi tidak boleh menyimpulkan 'terjelaskan' tanpa ini.
 ALAT_WAJIB = {
     "harga_tinggi": "kueri_harga_acuan", "jumlah_berlebih": "kueri_kebutuhan_penerima", "nota_ganda": "cari_nota_serupa",
     "selisih_transfer": "cocokkan_transfer", "transaksi_pecah": "kueri_transaksi_vendor", "lewat_anggaran": "cek_anggaran",

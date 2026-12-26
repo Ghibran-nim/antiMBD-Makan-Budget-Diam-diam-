@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from . import aksi, demo, konfigurasi as k, layanan
+from . import aksi, demo, gemini, konfigurasi as k, layanan
 from .audit import catat, periksa_rantai
 from .basisdata import (Bukti, HargaAcuan, Anggaran, Klarifikasi, LogAgen, Pemeriksaan, Penerima, Pengguna,
                         Persetujuan, Sesi, Temuan, Transaksi, sekarang, siapkan_tabel)
@@ -18,7 +18,6 @@ from .basisdata import (Bukti, HargaAcuan, Anggaran, Klarifikasi, LogAgen, Pemer
 from .impor import KOLOM, GalatImpor, angka, impor
 from .keamanan import ambil_db, buat_token, cocok_sandi, pengguna_aktif, wajib_peran
 from .model import META, muat_model
-from .otak import META as META_AGEN, muat_otak
 
 
 @asynccontextmanager
@@ -29,7 +28,6 @@ async def hidup(_: FastAPI):
             demo.pastikan_akun(db)
         layanan.pulihkan(db)
     muat_model()
-    muat_otak()
     yield
 
 
@@ -91,7 +89,7 @@ def _sesi(p: Pengguna) -> dict:
 
 @app.get("/api/info")
 def info():
-    return {"mode_demo": k.MODE_DEMO}
+    return {"mode_demo": k.MODE_DEMO, "llm_tersedia": gemini.tersedia(), "model_llm": k.GEMINI_MODEL if gemini.tersedia() else None}
 
 
 @app.post("/api/masuk")
@@ -184,14 +182,20 @@ def unggah_nota(berkas: UploadFile = File(...), kode: str = Form(..., min_length
     if b and b.nama_berkas:
         raise HTTPException(409, f"Bukti {kode} sudah punya gambar.")
     isi, tipe = _baca_berkas(berkas, pdf=False)
+    hasil, pesan = None, "Baca otomatis tidak aktif. Isi data nota secara manual."
+    if gemini.tersedia():
+        try:
+            hasil, pesan = gemini.Gemini().baca_nota(isi, tipe), "Periksa hasil baca, lalu konfirmasi."
+        except gemini.GalatLLM as e:
+            pesan = f"{e} Isi data nota secara manual."
     if not b:
         b = Bukti(kode=kode)
         db.add(b)
-    b.status_baca = "perlu_konfirmasi"
+    b.status_baca, b.hasil_baca = "perlu_konfirmasi", hasil
     b.nama_berkas, b.tipe_berkas, b.isi_berkas = (berkas.filename or "nota")[:200], tipe, isi
     db.flush()
-    catat(db, p.username, "data", f"Gambar nota {kode} diunggah; menunggu konfirmasi.")
-    return _baris(b)
+    catat(db, p.username, "data", f"Gambar nota {kode} diunggah; menunggu konfirmasi.", data={"hasil_baca": hasil})
+    return {**_baris(b), "pesan": pesan}
 
 
 class KonfirmasiNota(BaseModel):
@@ -211,8 +215,8 @@ def konfirmasi_nota(id_: int, d: KonfirmasiNota, p: Pengguna = Depends(pencatat)
     for n, v in d.model_dump().items():
         setattr(b, n, v)
     b.status_baca = "dikonfirmasi"
-    catat(db, p.username, "data", f"Isi nota {b.kode} dikonfirmasi.",
-          data=d.model_dump(mode="json"))
+    catat(db, p.username, "data", f"Hasil baca nota {b.kode} dikonfirmasi.",
+          data={"hasil_baca": b.hasil_baca, "dikonfirmasi": d.model_dump(mode="json")})
     return _baris(b)
 
 
@@ -231,20 +235,27 @@ def berkas_bukti(id_: int, _: Pengguna = Depends(pengguna_aktif), db: Session = 
 # ---------- pemeriksaan ----------
 class Mulai(BaseModel):
     instruksi: str = Field(min_length=3, max_length=500)
-    mode: str = Field("model", pattern="^(model|aturan)$")
+    mode: str = Field("aturan", pattern="^(llm|aturan)$")
 
 
 class Mode(BaseModel):
-    mode: str = Field("model", pattern="^(model|aturan)$")
+    mode: str = Field("aturan", pattern="^(llm|aturan)$")
+
+
+def _cek_mode(mode: str):
+    if mode == "llm" and not gemini.tersedia():
+        raise HTTPException(400, "Mode AI memerlukan GEMINI_API_KEY di server.")
 
 
 @app.post("/api/pemeriksaan", status_code=201)
 def mulai(d: Mulai, p: Pengguna = Depends(pengawas), db: Session = Depends(ambil_db)):
+    _cek_mode(d.mode)
     return _baris(layanan.mulai(db, d.instruksi.strip(), d.mode, p.username))
 
 
 @app.post("/api/pemeriksaan/{id_}/lanjutkan")
 def lanjutkan(id_: int, d: Mode, p: Pengguna = Depends(pengawas), db: Session = Depends(ambil_db)):
+    _cek_mode(d.mode)
     layanan.lanjutkan(db, _ambil(db, Pemeriksaan, id_), d.mode, p.username)
     return {"ok": True}
 
@@ -311,6 +322,7 @@ def tindakan(id_: int, d: Tindakan, p: Pengguna = Depends(pengawas), db: Session
 
 @app.post("/api/temuan/{id_}/coba-lagi")
 def coba_lagi(id_: int, d: Mode, p: Pengguna = Depends(pengawas), db: Session = Depends(ambil_db)):
+    _cek_mode(d.mode)
     if db.execute(update(Temuan).where(Temuan.id == id_, Temuan.status == "gagal").values(status="diperiksa_ulang", galat=None)).rowcount != 1:
         raise HTTPException(409, "Kasus ini tidak sedang gagal.")
     catat(db, p.username, "instruksi", "Pemeriksaan ulang dicoba lagi.", temuan_id=id_, data={"mode": d.mode})
@@ -358,7 +370,7 @@ def jawab(id_: int, jawaban: str = Form(..., min_length=3, max_length=2000), har
     t.status = "diperiksa_ulang"
     catat(db, p.username, "jawaban", f"Jawaban klarifikasi {t.transaksi.kode} diterima" + (" beserta lampiran." if nama else " tanpa lampiran."),
           pemeriksaan_id=t.pemeriksaan_id, temuan_id=t.id, data={"jawaban": jawaban.strip(), **d, "berkas": nama})
-    layanan.mulai_periksa_ulang(db, t, db.get(Pemeriksaan, t.pemeriksaan_id).mode)
+    layanan.mulai_periksa_ulang(db, t, db.get(Pemeriksaan, t.pemeriksaan_id).mode if gemini.tersedia() else "aturan")
     return {"ok": True}
 
 
@@ -385,8 +397,9 @@ def audit_periksa(_: Pengguna = Depends(pengawas), db: Session = Depends(ambil_d
 
 @app.get("/api/evaluasi")
 def evaluasi(_: Pengguna = Depends(pengguna_aktif)):
+    agen = k.AKAR / "docs" / "evaluasi_agen.json"
     return {"deteksi": json.loads(META.read_text(encoding="utf-8")),
-            "agen": json.loads(META_AGEN.read_text(encoding="utf-8"))}
+            "agen": json.loads(agen.read_text(encoding="utf-8")) if agen.exists() else None}
 
 
 ANTARMUKA = k.AKAR / "frontend" / "dist"

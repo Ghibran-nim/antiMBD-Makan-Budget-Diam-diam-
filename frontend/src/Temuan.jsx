@@ -10,7 +10,7 @@ const NAMA_ALAT = {
   cek_anggaran: 'Pagu anggaran', cek_kelengkapan_bukti: 'Kelengkapan bukti',
 }
 
-export default function Temuan({ param }) {
+export default function Temuan({ param, info }) {
   const { data, galat, muat } = useMuat('/temuan')
   const [saring, setSaring] = useState(KELUARAN[param] ? param : 'aktif')
   const [pilih, setPilih] = useState(null)
@@ -43,13 +43,13 @@ export default function Temuan({ param }) {
           ))}
           {!daftar.length && <li className="hampa">Tidak ada temuan di sini.</li>}
         </ul>
-        {aktif && <Rinci key={aktif.id} id={aktif.id} berubah={muat} />}
+        {aktif && <Rinci key={aktif.id} id={aktif.id} info={info} berubah={muat} />}
       </div>
     </>
   )
 }
 
-function Rinci({ id, berubah }) {
+function Rinci({ id, info, berubah }) {
   const [tunggu, setTunggu] = useState(false)
   const { data: t, galat, muat } = useMuat(`/temuan/${id}`, tunggu ? 1000 : 5000)
   const ulang = useKirim()
@@ -79,7 +79,8 @@ function Rinci({ id, berubah }) {
 
       {t.status === 'gagal' && (
         <div className="galat" role="alert"><p>{t.galat} Jawaban pencatat tetap tersimpan.</p>
-          <button disabled={ulang.sibuk} onClick={() => ulang.kirim(async () => { await api(`/temuan/${id}/coba-lagi`, { badan: { mode: 'model' } }); await segarkan() })}>Coba lagi</button>
+          {info.llm_tersedia && <button disabled={ulang.sibuk} onClick={() => ulang.kirim(async () => { await api(`/temuan/${id}/coba-lagi`, { badan: { mode: 'llm' } }); await segarkan() })}>Coba lagi dengan AI</button>}
+          <button disabled={ulang.sibuk} onClick={() => ulang.kirim(async () => { await api(`/temuan/${id}/coba-lagi`, { badan: { mode: 'aturan' } }); await segarkan() })}>Coba lagi tanpa AI</button>
           <Galat e={ulang.galat} />
         </div>
       )}
