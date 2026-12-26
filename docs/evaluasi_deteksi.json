@@ -1,0 +1,88 @@
+{
+  "jumlah": {
+    "latih": {
+      "total": 3000,
+      "anomali": 0
+    },
+    "validasi": {
+      "total": 500,
+      "anomali": 62
+    },
+    "uji": {
+      "total": 500,
+      "anomali": 62
+    }
+  },
+  "validasi": {
+    "aturan": {
+      "precision": 0.667,
+      "recall": 0.806,
+      "f1": 0.73,
+      "salah_tuduh": 0.057,
+      "tp": 50,
+      "fp": 25,
+      "fn": 12,
+      "per_jenis": {
+        "harga": "9/10",
+        "jumlah": "10/10",
+        "nota_ganda": "10/10",
+        "selisih": "9/10",
+        "pecah": "12/12",
+        "halus": "0/10"
+      }
+    },
+    "gabungan": {
+      "precision": 0.67,
+      "recall": 0.984,
+      "f1": 0.797,
+      "salah_tuduh": 0.068,
+      "tp": 61,
+      "fp": 30,
+      "fn": 1,
+      "per_jenis": {
+        "harga": "10/10",
+        "jumlah": "10/10",
+        "nota_ganda": "10/10",
+        "selisih": "9/10",
+        "pecah": "12/12",
+        "halus": "10/10"
+      }
+    }
+  },
+  "uji": {
+    "aturan": {
+      "precision": 0.71,
+      "recall": 0.79,
+      "f1": 0.748,
+      "salah_tuduh": 0.046,
+      "tp": 49,
+      "fp": 20,
+      "fn": 13,
+      "per_jenis": {
+        "harga": "9/10",
+        "jumlah": "9/10",
+        "nota_ganda": "10/10",
+        "selisih": "9/10",
+        "pecah": "12/12",
+        "halus": "0/10"
+      }
+    },
+    "gabungan": {
+      "precision": 0.716,
+      "recall": 0.935,
+      "f1": 0.811,
+      "salah_tuduh": 0.053,
+      "tp": 58,
+      "fp": 23,
+      "fn": 4,
+      "per_jenis": {
+        "harga": "9/10",
+        "jumlah": "9/10",
+        "nota_ganda": "10/10",
+        "selisih": "9/10",
+        "pecah": "12/12",
+        "halus": "9/10"
+      }
+    }
+  }
+}

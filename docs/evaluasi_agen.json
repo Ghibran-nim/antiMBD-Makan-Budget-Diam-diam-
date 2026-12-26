@@ -1,0 +1,190 @@
+{
+  "mode": "aturan",
+  "model": null,
+  "kasus": 20,
+  "benar": 20,
+  "rinci": [
+    {
+      "sinyal": "harga_tinggi",
+      "alat_diharapkan": "kueri_harga_acuan",
+      "alat_dipilih": [
+        "kueri_harga_acuan"
+      ],
+      "benar": true,
+      "keluaran": "butuh_bukti"
+    },
+    {
+      "sinyal": "jumlah_berlebih",
+      "alat_diharapkan": "kueri_kebutuhan_penerima",
+      "alat_dipilih": [
+        "kueri_kebutuhan_penerima"
+      ],
+      "benar": true,
+      "keluaran": "butuh_bukti"
+    },
+    {
+      "sinyal": "pola_tidak_biasa",
+      "alat_diharapkan": "hitung_biaya_per_penerima",
+      "alat_dipilih": [
+        "hitung_biaya_per_penerima"
+      ],
+      "benar": true,
+      "keluaran": "terjelaskan"
+    },
+    {
+      "sinyal": "nota_ganda",
+      "alat_diharapkan": "cari_nota_serupa",
+      "alat_dipilih": [
+        "cari_nota_serupa"
+      ],
+      "benar": true,
+      "keluaran": "perlu_ditinjau"
+    },
+    {
+      "sinyal": "selisih_transfer",
+      "alat_diharapkan": "cocokkan_transfer",
+      "alat_dipilih": [
+        "cocokkan_transfer"
+      ],
+      "benar": true,
+      "keluaran": "butuh_bukti"
+    },
+    {
+      "sinyal": "transaksi_pecah",
+      "alat_diharapkan": "kueri_transaksi_vendor",
+      "alat_dipilih": [
+        "kueri_transaksi_vendor"
+      ],
+      "benar": true,
+      "keluaran": "butuh_bukti"
+    },
+    {
+      "sinyal": "harga_tinggi",
+      "alat_diharapkan": "kueri_harga_acuan",
+      "alat_dipilih": [
+        "kueri_harga_acuan"
+      ],
+      "benar": true,
+      "keluaran": "butuh_bukti"
+    },
+    {
+      "sinyal": "jumlah_berlebih",
+      "alat_diharapkan": "kueri_kebutuhan_penerima",
+      "alat_dipilih": [
+        "kueri_kebutuhan_penerima"
+      ],
+      "benar": true,
+      "keluaran": "butuh_bukti"
+    },
+    {
+      "sinyal": "pola_tidak_biasa",
+      "alat_diharapkan": "hitung_biaya_per_penerima",
+      "alat_dipilih": [
+        "hitung_biaya_per_penerima",
+        "kueri_harga_acuan"
+      ],
+      "benar": true,
+      "keluaran": "butuh_bukti"
+    },
+    {
+      "sinyal": "nota_ganda",
+      "alat_diharapkan": "cari_nota_serupa",
+      "alat_dipilih": [
+        "cari_nota_serupa"
+      ],
+      "benar": true,
+      "keluaran": "perlu_ditinjau"
+    },
+    {
+      "sinyal": "selisih_transfer",
+      "alat_diharapkan": "cocokkan_transfer",
+      "alat_dipilih": [
+        "cocokkan_transfer"
+      ],
+      "benar": true,
+      "keluaran": "butuh_bukti"
+    },
+    {
+      "sinyal": "transaksi_pecah",
+      "alat_diharapkan": "kueri_transaksi_vendor",
+      "alat_dipilih": [
+        "kueri_transaksi_vendor"
+      ],
+      "benar": true,
+      "keluaran": "butuh_bukti"
+    },
+    {
+      "sinyal": "harga_tinggi",
+      "alat_diharapkan": "kueri_harga_acuan",
+      "alat_dipilih": [
+        "kueri_harga_acuan"
+      ],
+      "benar": true,
+      "keluaran": "butuh_bukti"
+    },
+    {
+      "sinyal": "jumlah_berlebih",
+      "alat_diharapkan": "kueri_kebutuhan_penerima",
+      "alat_dipilih": [
+        "kueri_kebutuhan_penerima"
+      ],
+      "benar": true,
+      "keluaran": "butuh_bukti"
+    },
+    {
+      "sinyal": "pola_tidak_biasa",
+      "alat_diharapkan": "hitung_biaya_per_penerima",
+      "alat_dipilih": [
+        "hitung_biaya_per_penerima",
+        "kueri_harga_acuan"
+      ],
+      "benar": true,
+      "keluaran": "butuh_bukti"
+    },
+    {
+      "sinyal": "nota_ganda",
+      "alat_diharapkan": "cari_nota_serupa",
+      "alat_dipilih": [
+        "cari_nota_serupa"
+      ],
+      "benar": true,
+      "keluaran": "perlu_ditinjau"
+    },
+    {
+      "sinyal": "selisih_transfer",
+      "alat_diharapkan": "cocokkan_transfer",
+      "alat_dipilih": [
+        "cocokkan_transfer"
+      ],
+      "benar": true,
+      "keluaran": "butuh_bukti"
+    },
+    {
+      "sinyal": "transaksi_pecah",
+      "alat_diharapkan": "kueri_transaksi_vendor",
+      "alat_dipilih": [
+        "kueri_transaksi_vendor"
+      ],
+      "benar": true,
+      "keluaran": "butuh_bukti"
+    },
+    {
+      "sinyal": "harga_tinggi",
+      "alat_diharapkan": "kueri_harga_acuan",
+      "alat_dipilih": [
+        "kueri_harga_acuan"
+      ],
+      "benar": true,
+      "keluaran": "butuh_bukti"
+    },
+    {
+      "sinyal": "jumlah_berlebih",
+      "alat_diharapkan": "kueri_kebutuhan_penerima",
+      "alat_dipilih": [
+        "kueri_kebutuhan_penerima"
+      ],
+      "benar": true,
+      "keluaran": "butuh_bukti"
+    }
+  ]
+}

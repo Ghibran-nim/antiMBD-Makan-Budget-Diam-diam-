@@ -1,0 +1,20 @@
+unit_kerja,kategori,nominal
+Divisi Acara,Cetak,3600000
+Divisi Acara,Kesehatan,600000
+Divisi Acara,Konsumsi,11300000
+Divisi Acara,Perlengkapan,19600000
+Divisi Acara,Sewa,1700000
+Divisi Acara,Transportasi,18100000
+Divisi Humas,Cetak,5300000
+Divisi Humas,Kesehatan,400000
+Divisi Humas,Konsumsi,3600000
+Divisi Humas,Perlengkapan,3000000
+Divisi Konsumsi,Cetak,6100000
+Divisi Konsumsi,Konsumsi,12100000
+Divisi Konsumsi,Perlengkapan,1100000
+Divisi Logistik,Cetak,1400000
+Divisi Logistik,Konsumsi,500000
+Divisi Logistik,Perlengkapan,26900000
+Divisi Pendidikan,Cetak,6100000
+Divisi Pendidikan,Konsumsi,5900000
+Divisi Pendidikan,Perlengkapan,16000000
