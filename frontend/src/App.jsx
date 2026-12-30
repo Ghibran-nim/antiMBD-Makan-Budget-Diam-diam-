@@ -3,6 +3,7 @@ import { api, token } from './api.js'
 import { Galat, useKirim } from './umum.jsx'
 import Pemeriksaan from './Pemeriksaan.jsx'
 import Temuan from './Temuan.jsx'
+import Banding from './Banding.jsx'
 import Data from './Data.jsx'
 import Klarifikasi from './Klarifikasi.jsx'
 import { Audit, Evaluasi } from './Audit.jsx'
@@ -68,9 +69,9 @@ function Masuk({ info, selesai }) {
   return (
     <main className="masuk">
       <section>
-        <h1>antiMBD</h1>
-        <p className="kepanjangan">Makan Budget Diam-diam</p>
-        <p className="pengantar">Menemukan pengeluaran yang perlu dijelaskan, mengumpulkan buktinya, lalu menyerahkan keputusan kepada Anda.</p>
+        <p className="nama"><b>antiMBD</b> Makan Budget Diam-diam</p>
+        <h1>Temukan pengeluaran yang perlu dijelaskan</h1>
+        <p className="pengantar">Agen membandingkan setiap transaksi dengan acuan dan mengumpulkan buktinya. Anda yang memutuskan.</p>
         {info.mode_demo && (
           <div className="demo">
             <button className="utama" disabled={sibuk} onClick={() => kirim(async () => selesai(await api('/masuk-demo', { badan: { peran: 'pengawas' } })))}>Masuk sebagai pengawas demo</button>
@@ -88,13 +89,16 @@ function Masuk({ info, selesai }) {
         </details>
         <Galat e={galat} />
       </section>
-      <div className="rangkap" aria-hidden="true">
-        <div className="lembar perlu_ditinjau" /><div className="lembar butuh_bukti" />
-        <div className="lembar depan">
-          <b>NOTA</b>
-          <dl><dt>Nasi kotak</dt><dd>120</dd><dt>Harga satuan</dt><dd>Rp41.000</dd><dt>Harga acuan</dt><dd>Rp25.000</dd><dt>Selisih</dt><dd>Rp1.920.000</dd></dl>
-          <span className="cap butuh_bukti">Butuh bukti</span>
-        </div>
+      <div className="meja">
+        <figure className="rangkap">
+          <div className="lembar perlu_ditinjau" aria-hidden="true" /><div className="lembar butuh_bukti" aria-hidden="true" />
+          <div className="lembar depan">
+            <p className="atas"><b>Nasi kotak</b><b>Rp4.920.000</b></p>
+            <p>120 kotak, Divisi Konsumsi</p>
+            <Banding alat="kueri_harga_acuan" hasil={{ nilai: 'janggal', data: { harga: 41000, acuan: 25000 } }} />
+          </div>
+          <figcaption>Contoh dari data demo fiktif</figcaption>
+        </figure>
       </div>
     </main>
   )

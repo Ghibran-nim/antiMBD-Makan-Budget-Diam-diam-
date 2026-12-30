@@ -36,6 +36,10 @@ export function Audit() {
   )
 }
 
+const Bagian = ({ s }) => {
+  const [a, b] = s.split('/').map(Number)
+  return <span className="bagian"><span>{a} dari {b}</span><span className="rel" aria-hidden="true"><i style={{ width: `${(a / b) * 100}%` }} /></span></span>
+}
 const pct = (n) => `${bil(Math.round(n * 1000) / 10)}%`
 const JENIS = { harga: 'Harga tinggi', jumlah: 'Jumlah berlebih', nota_ganda: 'Nota ganda', selisih: 'Selisih transfer', pecah: 'Transaksi terpecah', halus: 'Gabungan halus' }
 
@@ -48,7 +52,8 @@ export function Evaluasi() {
   return (
     <>
       <h1>Evaluasi</h1>
-      <p>Hasil pada {jumlah.uji.total} transaksi uji sintetis, {jumlah.uji.anomali} di antaranya anomali. Angka ini belum mewakili data organisasi sungguhan.</p>
+      <p className="temuan-utama">Aturan dan model bersama menangkap {jumlah.uji.anomali - uji.gabungan.fn} dari {jumlah.uji.anomali} anomali. Aturan saja menangkap {jumlah.uji.anomali - uji.aturan.fn}.</p>
+      <p>Diuji pada {jumlah.uji.total} transaksi sintetis. Angka ini belum mewakili data organisasi sungguhan.</p>
       <div className="gulir"><table>
         <thead><tr><th>Versi</th><th className="kanan">Precision</th><th className="kanan">Recall</th><th className="kanan">Salah tuduh</th><th className="kanan">Terlewat</th></tr></thead>
         <tbody>{v.map(([n, x]) => <tr key={n}><td>{n}</td><td className="kanan">{pct(x.precision)}</td><td className="kanan">{pct(x.recall)}</td><td className="kanan">{pct(x.salah_tuduh)}</td><td className="kanan">{x.fn}</td></tr>)}</tbody>
@@ -56,8 +61,8 @@ export function Evaluasi() {
       <p className="kecil">Precision: bagian yang ditandai dan memang anomali. Recall: bagian anomali yang tertangkap. Salah tuduh: bagian transaksi normal yang ikut ditandai.</p>
       <h2>Tertangkap per jenis</h2>
       <div className="gulir"><table>
-        <thead><tr><th>Jenis</th>{v.map(([n]) => <th key={n} className="kanan">{n}</th>)}</tr></thead>
-        <tbody>{Object.entries(JENIS).map(([k, n]) => <tr key={k}><td>{n}</td>{v.map(([m, x]) => <td key={m} className="kanan">{x.per_jenis[k].replace('/', ' dari ')}</td>)}</tr>)}</tbody>
+        <thead><tr><th>Jenis</th>{v.map(([n]) => <th key={n}>{n}</th>)}</tr></thead>
+        <tbody>{Object.entries(JENIS).map(([k, n]) => <tr key={k}><td>{n}</td>{v.map(([m, x]) => <td key={m}><Bagian s={x.per_jenis[k]} /></td>)}</tr>)}</tbody>
       </table></div>
       {data.agen && <><h2>Pemilihan alat</h2>
         <p>{data.agen.benar} dari {data.agen.kasus} kasus memakai alat yang diharapkan, pada mode {data.agen.mode === 'llm' ? `AI (${data.agen.model})` : 'aturan'}.</p>

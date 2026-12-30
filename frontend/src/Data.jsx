@@ -86,8 +86,8 @@ function Konfirmasi({ b, selesai }) {
   }
   const tanggal = /^\d{4}-\d{2}-\d{2}$/.test(h.tanggal || '') ? h.tanggal : b.tanggal || ''
   return (
-    <article className="lembar butuh_bukti"><h3>{b.kode}</h3>
-      <p className="kecil">{b.hasil_baca ? 'Dibaca otomatis. Cocokkan dengan gambar sebelum menyimpan.' : 'Isi sesuai gambar nota.'}</p>
+    <article className="lembar"><header className="lembar butuh_bukti"><h3>{b.kode}</h3>
+      <p className="kecil">{b.hasil_baca ? 'Dibaca otomatis. Cocokkan dengan gambar sebelum menyimpan.' : 'Isi sesuai gambar nota.'}</p></header>
       <LihatBerkas jalur={`/bukti/${b.id}/berkas`} nama={b.nama_berkas} />
       <form onSubmit={simpan}>
         <label>Nomor nota<input name="nomor_nota" maxLength={80} defaultValue={h.nomor_nota || b.nomor_nota} /></label>
@@ -111,7 +111,7 @@ function Transaksi() {
   return (
     <section><h2>Transaksi</h2>
       <form className="baris" role="search" onSubmit={(e) => { e.preventDefault(); setHal(1); setKata(cari) }}>
-        <input aria-label="Cari barang, vendor, atau kode" placeholder="Cari barang, vendor, atau kode" value={cari} onChange={(e) => setCari(e.target.value)} /><button>Cari</button>
+        <input aria-label="Cari barang, vendor, atau kode" placeholder="Contoh: Nasi kotak" value={cari} onChange={(e) => setCari(e.target.value)} /><button>Cari transaksi</button>
       </form>
       <Galat e={galat} ulang={muat} />
       {data && (data.total === 0 ? <p className="hampa">{kata ? 'Tidak ada transaksi yang cocok.' : 'Belum ada transaksi.'}</p> : (

@@ -70,8 +70,6 @@ export function Galat({ e, ulang }) {
   )
 }
 
-export const Cap = ({ k }) => (k ? <span className={`cap ${k}`}>{KELUARAN[k]}</span> : null)
-
 export function LihatBerkas({ jalur, nama }) {
   const { sibuk, galat, kirim } = useKirim()
   const [url, setUrl] = useState()

@@ -39,10 +39,10 @@ function Pertanyaan({ k, selesai }) {
     kirim(async () => { await api(`/klarifikasi/${k.id}/jawab`, { form }); await selesai() })
   }
   return (
-    <article className="lembar butuh_bukti">
-      <h2>{x.barang}</h2>
-      <p className="kecil">{x.kode} · {tgl(x.tanggal)} · {x.unit_kerja} · {x.vendor} · {bil(x.jumlah)} {x.satuan} × {rp(x.harga_satuan)} = {rp(x.total)}</p>
-      <p className="tanya">{k.pertanyaan}</p>
+    <article className="lembar">
+      <header className="lembar butuh_bukti"><h2>{x.barang}</h2>
+      <p className="kecil">{x.kode}, {tgl(x.tanggal)}, {x.unit_kerja}, {x.vendor}. {bil(x.jumlah)} {x.satuan} × {rp(x.harga_satuan)} = {rp(x.total)}</p>
+      <p className="tanya">{k.pertanyaan}</p></header>
       <form onSubmit={jawab}>
         <label>Jawaban<textarea name="jawaban" required minLength={3} maxLength={2000} rows={3} /></label>
         {ISIAN.filter(([s]) => s.some((a) => k.sinyal.includes(a))).map(([, n, l, m]) => <label key={n}>{l}<input name={n} inputMode={m} maxLength={80} /></label>)}
