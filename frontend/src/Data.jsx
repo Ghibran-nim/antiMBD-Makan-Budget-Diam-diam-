@@ -1,21 +1,35 @@
 import { useState } from 'react'
 import { api } from './api.js'
-import { Galat, LihatBerkas, bil, rp, tgl, useKirim, useMuat } from './umum.jsx'
+import { Galat, LihatBerkas, bil, rp, tampilkanToast, tgl, useKirim, useMuat } from './umum.jsx'
 
 const JENIS = { anggaran: 'Anggaran', harga_acuan: 'Harga acuan', penerima: 'Penerima', bukti: 'Bukti', transaksi: 'Transaksi' }
 
-export default function Data({ saya }) {
+export default function Data({ info, saya }) {
   const { data, galat, muat } = useMuat('/data')
   const bukti = useMuat('/bukti')
   const [versi, setVersi] = useState(0)
+  const demo = useKirim()
   const pencatat = saya.peran === 'pencatat'
   const segarkan = async () => { await Promise.all([muat(), bukti.muat()]); setVersi((v) => v + 1) }
   if (galat) return <Galat e={galat} ulang={muat} />
   if (!data) return <p>Memuat…</p>
   const perlu = (bukti.data || []).filter((b) => b.status_baca !== 'dikonfirmasi')
+  const muatDemo = () => (!data.jumlah.transaksi || window.confirm('Semua transaksi, temuan, dan klarifikasi saat ini akan diganti dengan data demo. Lanjutkan?'))
+    && demo.kirim(async () => {
+      await api('/demo/muat', { metode: 'POST' })
+      tampilkanToast('Data demo berhasil dimuat.')
+      await segarkan()
+    })
   return (
     <>
-      <h1>Data</h1>
+      <div className="judul">
+        <h1>Data</h1>
+        <div className="baris rapat">
+          {info?.mode_demo && <button onClick={muatDemo} disabled={demo.sibuk}>{demo.sibuk ? 'Memuat…' : 'Muat data demo'}</button>}
+          {!pencatat && data.jumlah.transaksi > 0 && <a className="cta" href="#/pemeriksaan">Jalankan Pemeriksaan →</a>}
+        </div>
+      </div>
+      <Galat e={demo.galat} />
       <ul className="jumlah">{Object.entries(JENIS).map(([k, n]) => <li key={k}><b>{bil(data.jumlah[k])}</b> {n.toLowerCase()}</li>)}</ul>
       {pencatat && <div className="dua"><Unggah kolom={data.kolom} selesai={segarkan} /><Nota selesai={segarkan} /></div>}
       {perlu.length > 0 && <section><h2>Nota menunggu konfirmasi</h2>
@@ -34,7 +48,7 @@ function Unggah({ kolom, selesai }) {
     e.preventDefault()
     const el = e.currentTarget
     setPesan('')
-    kirim(async () => { const r = await api(`/unggah/${jenis}`, { form: new FormData(el) }); setPesan(`${r.baris} baris tersimpan.`); el.reset(); await selesai() })
+    kirim(async () => { const r = await api(`/unggah/${jenis}`, { form: new FormData(el) }); setPesan(`${r.baris} baris tersimpan.`); tampilkanToast(`${r.baris} baris ${JENIS[jenis].toLowerCase()} tersimpan.`); el.reset(); await selesai() })
   }
   return (
     <section><h2>Unggah CSV</h2>
@@ -57,7 +71,7 @@ function Nota({ selesai }) {
     e.preventDefault()
     const el = e.currentTarget
     setPesan('')
-    kirim(async () => { const r = await api('/bukti/gambar', { form: new FormData(el) }); setPesan(r.pesan); el.reset(); await selesai() })
+    kirim(async () => { const r = await api('/bukti/gambar', { form: new FormData(el) }); setPesan(r.pesan); tampilkanToast(`Nota ${r.kode} diunggah.`); el.reset(); await selesai() })
   }
   return (
     <section><h2>Unggah gambar nota</h2>
@@ -81,6 +95,7 @@ function Konfirmasi({ b, selesai }) {
     const f = Object.fromEntries(new FormData(e.currentTarget))
     kirim(async () => {
       await api(`/bukti/${b.id}/konfirmasi`, { badan: { ...f, tanggal: f.tanggal || null, total_nota: Number(f.total_nota), nominal_transfer: f.nominal_transfer ? Number(f.nominal_transfer) : null } })
+      tampilkanToast(`Nota ${b.kode} berhasil dikonfirmasi.`)
       await selesai()
     })
   }

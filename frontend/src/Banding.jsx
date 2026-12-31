@@ -50,10 +50,103 @@ function Batang({ isi, fmt, tandai }) {
   )
 }
 
+const inang = (u) => { try { return new URL(u).hostname } catch { return u } }
+
+/** Price Range Bullet Bar untuk hasil pencarian harga internet dibanding harga transaksi nota. */
+function PasarInternet({ d, x }) {
+  const berhasil = d.status === 'berhasil'
+  const sumber = (d.sumber_url || []).map((u, i) => [u, d.sumber_judul?.[i]]).filter(([u]) => /^https?:\/\//i.test(u))
+  const hargaNota = x?.harga_satuan ?? null
+  const bawah = d.rentang_harga_bawah
+  const atas = d.rentang_harga_atas
+  const median = d.estimasi_median
+  const acuan = d.acuan_lokal
+
+  if (!berhasil) {
+    return (
+      <div className="pasar fallback_lokal">
+        {hargaNota != null && acuan != null ? (
+          <Batang isi={[['Harga transaksi nota', hargaNota], ['Harga acuan lokal', acuan]]} fmt={rp} tandai={hargaNota > acuan} />
+        ) : (
+          <p><b>{median != null ? `Harga acuan lokal ${rp(median)}` : 'Tidak ada harga pembanding lokal'}</b></p>
+        )}
+        {d.alasan_fallback && <p className="kecil">Cadangan data lokal dipakai: {d.alasan_fallback}.</p>}
+      </div>
+    )
+  }
+
+  const titik = [bawah, atas, median, hargaNota, acuan].filter((n) => n != null && n > 0)
+  const maks = Math.max(...titik) * 1.12 || 1
+  const pos = (n) => `${Math.min(100, Math.max(0, (n / maks) * 100)).toFixed(2)}%`
+  const lebarZona = `${Math.max(2, ((atas - bawah) / maks) * 100).toFixed(2)}%`
+
+  let statusNota = 'dalam'
+  let labelSelisih = ''
+  if (hargaNota != null && median) {
+    const pctMed = ((hargaNota - median) / median) * 100
+    const tanda = pctMed >= 0 ? '+' : ''
+    if (hargaNota > atas * 1.15) {
+      statusNota = 'tinggi'
+      labelSelisih = `${tanda}${bil(Math.round(pctMed * 10) / 10)}% dari median (${rp(hargaNota - atas)} di atas batas atas pasar)`
+    } else if (hargaNota > atas) {
+      statusNota = 'waspada'
+      labelSelisih = `${tanda}${bil(Math.round(pctMed * 10) / 10)}% dari median (sedikit di atas batas atas pasar)`
+    } else {
+      statusNota = 'dalam'
+      labelSelisih = `${tanda}${bil(Math.round(pctMed * 10) / 10)}% dari median (dalam rentang pasar internet)`
+    }
+  }
+
+  return (
+    <div className="pasar berhasil">
+      <div className="peluru-kepala">
+        {hargaNota != null && (
+          <span className={`peluru-nota ${statusNota}`}>
+            Harga nota: <b>{rp(hargaNota)}</b>
+            {labelSelisih && <em> · {labelSelisih}</em>}
+          </span>
+        )}
+      </div>
+
+      <div className="peluru" role="img" aria-label={`Rentang harga internet ${rp(bawah)} sampai ${rp(atas)}, median ${rp(median)}${hargaNota != null ? `, harga transaksi ${rp(hargaNota)}` : ''}`}>
+        <div className="peluru-jalur">
+          <div className="peluru-zona" style={{ left: pos(bawah), width: lebarZona }} title={`Rentang wajar pasar: ${rp(bawah)} – ${rp(atas)}`} />
+          {acuan != null && (
+            <span className="peluru-acuan" style={{ left: pos(acuan) }} title={`Harga acuan lokal: ${rp(acuan)}`} />
+          )}
+          <span className="peluru-median" style={{ left: pos(median) }} title={`Median pasar internet: ${rp(median)}`} />
+          {hargaNota != null && (
+            <span className={`peluru-penanda ${statusNota}`} style={{ left: pos(hargaNota) }} title={`Harga transaksi nota: ${rp(hargaNota)}`} />
+          )}
+        </div>
+        <div className="peluru-skala">
+          <span>Rp0</span>
+          <span>Rentang pasar: <b>{rp(bawah)} – {rp(atas)}</b> (median <b>{rp(median)}</b>)</span>
+          {acuan != null && <span>Acuan lokal: {rp(acuan)}</span>}
+        </div>
+      </div>
+
+      <div className="peluru-legenda" aria-hidden="true">
+        <span><i className="l-zona" /> Rentang pasar</span>
+        <span><i className="l-median" /> Median ({rp(median)})</span>
+        {hargaNota != null && <span><i className={`l-nota ${statusNota}`} /> Harga nota ({rp(hargaNota)})</span>}
+        {acuan != null && <span><i className="l-acuan" /> Acuan lokal ({rp(acuan)})</span>}
+      </div>
+
+      {sumber.length > 0 && (
+        <ul className="sumber" aria-label="Sumber di internet">
+          {sumber.map(([u, judul]) => <li key={u}><a href={u} target="_blank" rel="noopener noreferrer">{judul || inang(u)}</a></li>)}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 /** Menyejajarkan nilai transaksi dan pembandingnya. `x` hanya diisi bila tes ini tentang transaksi tersebut. */
 export default function Banding({ alat, hasil, x }) {
   const d = hasil.data || {}
   const tandai = hasil.nilai !== 'wajar'
+  if (alat === 'cari_harga_pasar_internet') return <PasarInternet d={d} x={x} />
   if (alat === 'cari_nota_serupa' && x && d.ditemukan?.length) {
     return (
       <div className="gulir"><table className="pasangan">

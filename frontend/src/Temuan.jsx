@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import { api } from './api.js'
 import Banding from './Banding.jsx'
-import { AKSI, Galat, KELUARAN, LihatBerkas, STATUS, bil, jam, rp, tgl, useKirim, useMuat } from './umum.jsx'
+import { AKSI, Galat, KELUARAN, LihatBerkas, STATUS, bil, jam, rp, tampilkanToast, tgl, useKirim, useMuat } from './umum.jsx'
 import { NAMA_LOG } from './Pemeriksaan.jsx'
 
-const NILAI = { wajar: 'Wajar', janggal: 'Belum sesuai', data_kurang: 'Data kurang', dijawab: 'Perlu dibaca' }
+const NILAI = { wajar: 'Wajar', janggal: 'Belum sesuai', data_kurang: 'Data kurang', dijawab: 'Perlu dibaca', informasi: 'Informasi' }
+const STATUS_PASAR = { berhasil: 'Dari internet', fallback_lokal: 'Cadangan: data lokal' }
 const NAMA_ALAT = {
   kueri_harga_acuan: 'Harga acuan', kueri_kebutuhan_penerima: 'Kebutuhan penerima', hitung_biaya_per_penerima: 'Biaya per penerima',
   cari_nota_serupa: 'Pencarian nota', cocokkan_transfer: 'Pencocokan transfer', kueri_transaksi_vendor: 'Transaksi vendor',
-  cek_anggaran: 'Pagu anggaran', cek_kelengkapan_bukti: 'Kelengkapan bukti',
+  cek_anggaran: 'Pagu anggaran', cek_kelengkapan_bukti: 'Kelengkapan bukti', cari_harga_pasar_internet: 'Harga pasar di internet',
 }
 
 const URUTAN = ['perlu_ditinjau', 'butuh_bukti', 'terjelaskan', null]
@@ -16,6 +17,7 @@ const jumlah = (l) => rp(l.reduce((n, t) => n + t.transaksi.total, 0))
 
 export default function Temuan({ param, info }) {
   const { data, galat, muat } = useMuat('/temuan')
+  const { data: ev } = useMuat('/evaluasi')
   const [saring, setSaring] = useState(KELUARAN[param] ? param : 'aktif')
   const [pilih, setPilih] = useState(null)
   useEffect(() => { if (KELUARAN[param]) setSaring(param) }, [param])
@@ -57,13 +59,38 @@ export default function Temuan({ param, info }) {
           ))}
           {!daftar.length && <p className="hampa">Tidak ada temuan di sini.</p>}
         </div>
-        {aktif && <Rinci key={aktif.id} id={aktif.id} info={info} berubah={muat} kembali={kembali} />}
+        {aktif && <Rinci key={aktif.id} id={aktif.id} info={info} berubah={muat} kembali={kembali} ambangModel={ev?.deteksi?.ambang} />}
       </div>
     </>
   )
 }
 
-function Rinci({ id, info, berubah, kembali }) {
+function MeterSkor({ skor, ambang = 0.586 }) {
+  if (skor == null) return null
+  const min = 0.3
+  const maks = 0.85
+  const pct = (v) => Math.min(100, Math.max(0, ((v - min) / (maks - min)) * 100))
+  const posisiSkor = pct(skor)
+  const posisiAmbang = pct(ambang)
+  const lewat = skor >= ambang
+  const selisih = ambang ? ((skor - ambang) / ambang) * 100 : 0
+  return (
+    <div className="meter-ml" role="img" aria-label={`Skor anomali model ${bil(skor)} dari ambang ${bil(ambang)}`}>
+      <div className="meter-atas">
+        <span>Skor Isolation Forest: <b>{bil(skor)}</b></span>
+        <span className={lewat ? 'nilai janggal' : 'nilai wajar'}>
+          {lewat ? `+${bil(Math.round(selisih * 10) / 10)}% di atas ambang (${bil(ambang)})` : `Di bawah ambang (${bil(ambang)})`}
+        </span>
+      </div>
+      <div className="meter-jalur">
+        <i className={lewat ? 'meter-isi lewat' : 'meter-isi'} style={{ width: `${posisiSkor}%` }} />
+        <span className="meter-ambang" style={{ left: `${posisiAmbang}%` }} title={`Ambang batas: ${bil(ambang)}`} />
+      </div>
+    </div>
+  )
+}
+
+function Rinci({ id, info, berubah, kembali, ambangModel }) {
   const [tunggu, setTunggu] = useState(false)
   const { data: t, galat, muat } = useMuat(`/temuan/${id}`, tunggu ? 1000 : 5000)
   const ulang = useKirim()
@@ -84,20 +111,55 @@ function Rinci({ id, info, berubah, kembali }) {
       </header>
 
       {t.bukti_tes.length > 0 && (
-        <section className="bukti">
-          <h3>Bukti dari tes agen</h3>
-          <ul className="tes">{t.bukti_tes.map((s, i) => (
-            <li key={i}>
-              <b>{NAMA_ALAT[s.alat]}{s.transaksi !== x.kode && ` (${s.transaksi})`}</b><i className={`nilai ${s.hasil.nilai}`}>{NILAI[s.hasil.nilai]}</i>
-              {s.hasil.ringkas !== t.ringkasan && <span>{s.hasil.ringkas}</span>}
-              <div><Banding alat={s.alat} hasil={s.hasil} x={s.transaksi === x.kode ? x : null} /></div>
+        <section className="bukti" aria-labelledby="jejak-judul">
+          <div>
+            <h3 id="jejak-judul">Jejak eksekusi agen (Agent Trace)</h3>
+            <p className="kecil">{t.bukti_tes.length} alat dipanggil berurutan. Agen hanya membaca dan menilai; keputusan tetap di tangan pengawas.</p>
+          </div>
+          <ol className="jejak">
+            {t.bukti_tes.map((s, i) => {
+              const info = s.alat === 'cari_harga_pasar_internet'
+              const status = info ? s.hasil.data?.status : s.hasil.nilai
+              return (
+                <li key={i} className={info ? 'langkah internet' : 'langkah'}>
+                  <span className="no" aria-hidden="true">{i + 1}</span>
+                  <div className="langkah-isi">
+                    <p className="langkah-kepala">
+                      <b>{NAMA_ALAT[s.alat]}{s.transaksi !== x.kode && ` (${s.transaksi})`}</b>
+                      <code className="alat-kode">{s.alat}</code>
+                      <i className={`nilai ${info ? (status === 'berhasil' ? 'wajar' : 'data_kurang') : s.hasil.nilai}`}>{info ? STATUS_PASAR[status] : NILAI[s.hasil.nilai]}</i>
+                    </p>
+                    {s.hasil.ringkas !== t.ringkasan && <p>{s.hasil.ringkas}</p>}
+                    <Banding alat={s.alat} hasil={s.hasil} x={s.transaksi === x.kode ? x : null} />
+                  </div>
+                </li>
+              )
+            })}
+            <li className="langkah akhir">
+              <span className="no" aria-hidden="true">✓</span>
+              <div className="langkah-isi">
+                <p className="langkah-kepala"><b>Kesimpulan agen</b><i className={`nilai ${{ terjelaskan: 'wajar', butuh_bukti: 'data_kurang', perlu_ditinjau: 'janggal' }[t.keluaran] || ''}`}>{KELUARAN[t.keluaran] || 'Belum selesai'}</i></p>
+              </div>
             </li>
-          ))}</ul>
+            <li className={`langkah gerbang${menunggu.length ? ' menunggu' : ''}`}>
+              <span className="no" aria-hidden="true">→</span>
+              <div className="langkah-isi">
+                <p className="langkah-kepala"><b>Gerbang persetujuan pengawas</b></p>
+                <p className="kecil">{menunggu.length ? `${menunggu.length} usulan aksi siap diputuskan di panel kanan →` : 'Tidak ada usulan agen yang menunggu keputusan.'}</p>
+              </div>
+            </li>
+          </ol>
         </section>
       )}
 
       <aside className="putusan">
         <h3 tabIndex={-1}>Keputusan Anda</h3>
+        {menunggu.length > 0 && (
+          <div className="hitl" role="status">
+            <span className="lencana"><i aria-hidden="true" />Menunggu persetujuan pengawas</span>
+            <p>Agen hanya mengusulkan. Tidak ada aksi yang dijalankan sebelum Anda menyetujui, mengubah, atau menolak.</p>
+          </div>
+        )}
         {menunggu.map((p) => <Usulan key={p.id} p={p} selesai={segarkan} />)}
         {bisaBertindak && !menunggu.length && <Tindakan t={t} selesai={segarkan} />}
         {t.status === 'ditutup' && <p>Kasus ini sudah ditutup.</p>}
@@ -123,7 +185,16 @@ function Rinci({ id, info, berubah, kembali }) {
       </section>
       <section>
         <h3>Alasan ditandai</h3>
-        <ul className="tes">{t.sinyal.map((s) => <li key={s.kode}><b>{s.label}</b><span>{s.pesan}</span>{s.sumber === 'model' && <span className="kecil">Ditandai model, skor {bil(t.skor_model)}</span>}</li>)}</ul>
+        <ul className="tes">{t.sinyal.map((s) => (
+          <li key={s.kode}>
+            <b>{s.label}</b>
+            <span>{s.pesan}</span>
+            {s.sumber === 'model' && <MeterSkor skor={t.skor_model} ambang={ambangModel} />}
+          </li>
+        ))}</ul>
+        {t.skor_model != null && !t.sinyal.some((s) => s.sumber === 'model') && (
+          <MeterSkor skor={t.skor_model} ambang={ambangModel} />
+        )}
       </section>
       {t.klarifikasi.length > 0 && (
         <section><h3>Klarifikasi</h3>
@@ -154,10 +225,10 @@ function Usulan({ p, selesai }) {
   const [isi, setIsi] = useState(p.isi)
   const [catatan, setCatatan] = useState('')
   const k = useKirim()
-  const kirim = (badan) => k.kirim(async () => { await api(`/persetujuan/${p.id}/putuskan`, { badan }); await selesai() })
+  const kirim = (badan, pesanToast) => k.kirim(async () => { await api(`/persetujuan/${p.id}/putuskan`, { badan }); tampilkanToast(pesanToast); await selesai() })
   return (
     <div className="usulan">
-      <h4>{AKSI[ubah ? aksi : p.aksi]}</h4>
+      <h4>{AKSI[ubah ? aksi : p.aksi]} <span className="belum">Belum dijalankan</span></h4>
       <p className="kecil">{p.alasan}</p>
       {ubah ? (
         <>
@@ -168,11 +239,11 @@ function Usulan({ p, selesai }) {
       {tolak && <label>Alasan penolakan<textarea autoFocus rows={2} maxLength={1000} value={catatan} onChange={(e) => setCatatan(e.target.value)} /></label>}
       <div className="baris rapat">
         {tolak ? (
-          <><button className="utama" disabled={k.sibuk || !catatan.trim()} onClick={() => kirim({ keputusan: 'tolak', catatan })}>Kirim penolakan</button><button onClick={() => setTolak(false)}>Batal</button></>
+          <><button className="utama" disabled={k.sibuk || !catatan.trim()} onClick={() => kirim({ keputusan: 'tolak', catatan }, 'Usulan agen ditolak.')}>Kirim penolakan</button><button onClick={() => setTolak(false)}>Batal</button></>
         ) : ubah ? (
-          <><button className="utama" disabled={k.sibuk} onClick={() => kirim({ keputusan: 'setujui', aksi, isi })}>Setujui perubahan</button><button onClick={() => { setUbah(false); setIsi(p.isi); setAksi(p.aksi) }}>Batal</button></>
+          <><button className="utama" disabled={k.sibuk} onClick={() => kirim({ keputusan: 'setujui', aksi, isi }, 'Perubahan disetujui dan dijalankan.')}>Setujui perubahan</button><button onClick={() => { setUbah(false); setIsi(p.isi); setAksi(p.aksi) }}>Batal</button></>
         ) : (
-          <><button className="utama" disabled={k.sibuk} onClick={() => kirim({ keputusan: 'setujui' })}>{SETUJU[p.aksi]}</button><button onClick={() => setUbah(true)}>Ubah usulan</button><button onClick={() => setTolak(true)}>Tolak usulan</button></>
+          <><button className="utama" disabled={k.sibuk} onClick={() => kirim({ keputusan: 'setujui' }, `${AKSI[p.aksi]} berhasil disetujui.`)}>{SETUJU[p.aksi]}</button><button onClick={() => setUbah(true)}>Ubah usulan</button><button onClick={() => setTolak(true)}>Tolak usulan</button></>
         )}
       </div>
       <Galat e={k.galat} />
@@ -189,7 +260,7 @@ function Tindakan({ t, selesai }) {
     <details open={t.status === 'menunggu_keputusan'}>
       <summary>Ambil keputusan sendiri</summary>
       {t.status === 'menunggu_keputusan' && <p className="kecil">Tidak ada usulan agen yang menunggu. Periksa bukti dan jawaban, lalu tentukan langkahnya.</p>}
-      <form className="usulan" onSubmit={(e) => { e.preventDefault(); k.kirim(async () => { await api(`/temuan/${t.id}/tindakan`, { badan: { aksi, isi } }); setIsi(''); await selesai() }) }}>
+      <form className="usulan" onSubmit={(e) => { e.preventDefault(); k.kirim(async () => { await api(`/temuan/${t.id}/tindakan`, { badan: { aksi, isi } }); tampilkanToast(`${AKSI[aksi]} berhasil dicatat.`); setIsi(''); await selesai() }) }}>
         <label>Aksi<select value={aksi} onChange={(e) => setAksi(e.target.value)}>{pilihan.map(([a, n]) => <option key={a} value={a}>{n}</option>)}</select></label>
         <label>{aksi === 'kirim_klarifikasi' ? 'Pertanyaan' : 'Alasan'}<textarea rows={3} maxLength={2000} required={aksi !== 'tahan_dana'} value={isi} onChange={(e) => setIsi(e.target.value)} /></label>
         <div className="baris rapat"><button className="utama" disabled={k.sibuk}>{AKSI[aksi]}</button></div>

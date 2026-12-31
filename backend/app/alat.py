@@ -5,6 +5,7 @@ Tiap alat mengembalikan nilai:
   janggal     data tidak mendukung transaksi
   data_kurang data rujukan tidak cukup
   dijawab     ada jawaban berlampiran yang hanya bisa dinilai manusia
+  informasi   hanya keterangan tambahan (ALAT_INFO); tidak ikut menentukan kesimpulan
 """
 from dataclasses import dataclass, field
 
@@ -171,6 +172,46 @@ ALAT = {
     "kueri_transaksi_vendor": (kueri_transaksi_vendor, "Lihat transaksi ke vendor yang sama dalam tanggal berdekatan."),
     "cek_anggaran": (cek_anggaran, "Bandingkan belanja kumulatif kategori dengan pagu."),
     "cek_kelengkapan_bukti": (cek_kelengkapan_bukti, "Periksa keberadaan nota dan kebenaran perkalian."),
+}
+
+
+def cari_harga_pasar_internet(barang: str, satuan: str, c: Konteks, klien=None) -> dict:
+    """Perkiraan harga pasar dari internet (Gemini + Google Search grounding), sebagai pembanding TAMBAHAN.
+
+    Hanya memberi informasi: nilainya selalu 'informasi', jadi tidak ikut menentukan keluaran, usulan, atau pagar.
+    Tidak pernah memunculkan galat. Bila kunci kosong, klien tidak ada, kena batas laju, kehabisan waktu (> BATAS_WAKTU_PENCARIAN),
+    atau jawabannya tidak bersumber, hasilnya status 'fallback_lokal' dengan angka dari tabel harga_acuan.
+    """
+    barang, satuan = " ".join(str(barang or "").split())[:120], " ".join(str(satuan or "").split())[:40]
+    lokal = c.acuan_nama(barang, satuan)
+    harga_lokal = lokal.harga if lokal else None
+
+    def cadangan(alasan: str):
+        ringkas = (f"Pencarian internet tidak dipakai ({alasan}). Memakai harga acuan lokal {rp(harga_lokal)} per {satuan}."
+                   if lokal else f"Pencarian internet tidak dipakai ({alasan}), dan harga acuan lokal untuk {barang} per {satuan} tidak ada.")
+        return _hasil("informasi", ringkas, status="fallback_lokal", barang=barang, satuan=satuan, rentang_harga_bawah=harga_lokal,
+                      rentang_harga_atas=harga_lokal, estimasi_median=harga_lokal, sumber_url=[], sumber_judul=[],
+                      acuan_lokal=harga_lokal, sumber_lokal=lokal.sumber if lokal else None, alasan_fallback=alasan)
+
+    if not k.GEMINI_API_KEY:
+        return cadangan("kunci API belum diatur")
+    if klien is None:
+        return cadangan("pencarian internet tidak aktif pada mode ini")
+    try:
+        h = klien.cari_harga_pasar(barang, satuan)
+    except Exception as e:  # alat ini tidak boleh menghentikan pemeriksaan, apa pun penyebabnya
+        return cadangan(str(e).rstrip(".") if type(e).__name__ == "GalatLLM" else "terjadi kesalahan saat mencari")
+    banding = f" Acuan lokal: {rp(harga_lokal)}." if lokal else ""
+    return _hasil("informasi", f"Internet memperkirakan {barang} per {satuan} sekitar {rp(h['estimasi_median'])} "
+                  f"(rentang {rp(h['rentang_harga_bawah'])} sampai {rp(h['rentang_harga_atas'])}, {len(h['sumber_url'])} sumber web).{banding} "
+                  "Hanya pembanding tambahan; tidak mengubah kesimpulan.",
+                  status="berhasil", barang=barang, satuan=satuan, acuan_lokal=harga_lokal, sumber_lokal=lokal.sumber if lokal else None, **h)
+
+
+# Alat informasi: bukan tes atas satu transaksi dan tidak ikut menentukan kesimpulan.
+ALAT_INFO = {
+    "cari_harga_pasar_internet": (cari_harga_pasar_internet,
+                                  "Cari perkiraan harga pasar barang di internet (Google Search). Hanya pembanding tambahan; pakai untuk sinyal harga. Bila gagal, hasilnya harga acuan lokal."),
 }
 
 

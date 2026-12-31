@@ -14,6 +14,29 @@ export const STATUS = {
 }
 export const AKSI = { kirim_klarifikasi: 'Kirim klarifikasi', tahan_dana: 'Tandai dana ditahan', teruskan: 'Teruskan kasus', tutup_kasus: 'Tutup kasus' }
 
+export function tampilkanToast(pesan, jenis = 'sukses') {
+  window.dispatchEvent(new CustomEvent('antimbd-toast', { detail: { id: Date.now() + Math.random(), pesan, jenis } }))
+}
+
+export function Toast() {
+  const [daftar, setDaftar] = useState([])
+  useEffect(() => {
+    const terima = (e) => {
+      const item = e.detail
+      setDaftar((l) => [...l.slice(-2), item])
+      setTimeout(() => setDaftar((l) => l.filter((x) => x.id !== item.id)), 3000)
+    }
+    window.addEventListener('antimbd-toast', terima)
+    return () => window.removeEventListener('antimbd-toast', terima)
+  }, [])
+  if (!daftar.length) return null
+  return (
+    <div className="toast-wadah" role="status" aria-live="polite">
+      {daftar.map((t) => <div key={t.id} className={`toast ${t.jenis}`}>{t.pesan}</div>)}
+    </div>
+  )
+}
+
 /** Memuat data, dengan pembaruan berkala selama `jeda` diisi. */
 export function useMuat(jalur, jeda) {
   const [data, setData] = useState()
