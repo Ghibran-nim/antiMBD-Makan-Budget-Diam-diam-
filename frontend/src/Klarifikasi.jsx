@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api } from './api.js'
-import { Galat, LihatBerkas, bil, jam, rp, tgl, useKirim, useMuat } from './umum.jsx'
+import { Galat, LihatBerkas, bil, jam, rp, tampilkanToast, tgl, useKirim, useMuat } from './umum.jsx'
 
 const ISIAN = [
   [['harga_tinggi'], 'harga_pembanding', 'Harga pembanding per satuan (Rp)', 'decimal'],
@@ -36,7 +36,7 @@ function Pertanyaan({ k, selesai }) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
     if (!berkas) form.delete('berkas')
-    kirim(async () => { await api(`/klarifikasi/${k.id}/jawab`, { form }); await selesai() })
+    kirim(async () => { await api(`/klarifikasi/${k.id}/jawab`, { form }); tampilkanToast('Jawaban klarifikasi dikirim; agen memeriksa ulang.'); await selesai() })
   }
   return (
     <article className="lembar">

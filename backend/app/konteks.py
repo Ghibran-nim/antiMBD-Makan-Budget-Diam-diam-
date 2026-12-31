@@ -60,6 +60,9 @@ class Konteks:
     def acuan_untuk(self, t) -> HargaAcuan | None:
         return self.acuan.get((_n(t.barang), _n(t.satuan)))
 
+    def acuan_nama(self, barang: str, satuan: str) -> HargaAcuan | None:
+        return self.acuan.get((_n(barang), _n(satuan)))
+
     def rasio_harga(self, t) -> float | None:
         a = self.acuan_untuk(t)
         return t.harga_satuan / a.harga if a else None

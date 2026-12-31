@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, token } from './api.js'
-import { Galat, useKirim } from './umum.jsx'
+import { Galat, Toast, tampilkanToast, useKirim } from './umum.jsx'
 import Pemeriksaan from './Pemeriksaan.jsx'
 import Temuan from './Temuan.jsx'
 import Banding from './Banding.jsx'
@@ -19,6 +19,15 @@ export default function App() {
   const [saya, setSaya] = useState()
   const [galat, setGalat] = useState('')
   const [r, setR] = useState(rute)
+  const gantiPeran = useKirim()
+  const beralihDemo = (peran) => gantiPeran.kirim(async () => {
+    const d = await api('/masuk-demo', { badan: { peran } })
+    token.simpan(d.token)
+    window.location.hash = ''
+    setR([''])
+    setSaya(d.pengguna)
+    tampilkanToast(`Beralih ke ${d.pengguna.nama}.`)
+  })
   const mulai = async () => {
     setGalat('')
     try {
@@ -54,11 +63,22 @@ export default function App() {
           {daftar.map(([k, n]) => <a key={k} href={`#/${k}`} aria-current={k === kunci ? 'page' : undefined}>{n}</a>)}
         </nav>
         <div className="saya">
+          {info.mode_demo && (
+            <button
+              className="ganti-peran"
+              disabled={gantiPeran.sibuk}
+              onClick={() => beralihDemo(saya.peran === 'pengawas' ? 'pencatat' : 'pengawas')}
+              title="Ganti peran demo secara instan tanpa keluar"
+            >
+              {saya.peran === 'pengawas' ? 'Ganti ke Pencatat ⇄' : 'Ganti ke Pengawas ⇄'}
+            </button>
+          )}
           <span>{saya.nama}</span>
           <button className="tautan" onClick={() => { token.simpan(null); setSaya(null) }}>Keluar</button>
         </div>
       </header>
       <main className="isi"><Isi info={info} saya={saya} param={r[1]} /></main>
+      <Toast />
     </>
   )
 }
