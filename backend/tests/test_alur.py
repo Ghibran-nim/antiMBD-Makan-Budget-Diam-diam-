@@ -147,3 +147,14 @@ def test_semua_aksi_punya_persetujuan(b):
     with Sesi() as db:
         jalan = [p for p in db.query(Persetujuan) if p.dijalankan]
         assert len(jalan) == 1 and jalan[0].diputuskan_oleh == "demo-pengawas"
+
+
+def test_kasus_tetap_perlu_keputusan_selama_usulan_menunggu(b):
+    """TRX-052 punya dua usulan. Menyetujui satu tidak boleh menyembunyikan yang lain dari daftar."""
+    menunggu = lambda: next(t["usulan_menunggu"] for t in b.get("/api/temuan") if t["transaksi"]["kode"] == "TRX-052")
+    b.periksa()
+    assert menunggu() == 2
+    assert b.putus("TRX-052", "kirim_klarifikasi").status_code == 200
+    assert menunggu() == 1
+    assert b.putus("TRX-052", "tahan_dana").status_code == 200
+    assert menunggu() == 0

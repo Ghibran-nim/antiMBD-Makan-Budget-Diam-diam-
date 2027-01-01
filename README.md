@@ -134,6 +134,10 @@ python -m skrip.latih_evaluasi
 python -m skrip.evaluasi_agen --llm   # memakai kuota Gemini
 ```
 
+## Desain antarmuka
+
+Rujukan dan aturan desain dicatat di [docs/desain.md](docs/desain.md).
+
 ## Pengujian
 
 ```bash

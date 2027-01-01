@@ -276,7 +276,8 @@ def _temuan(t: Temuan) -> dict:
 
 @app.get("/api/temuan")
 def daftar_temuan(_: Pengguna = Depends(pengawas), db: Session = Depends(ambil_db)):
-    return [_temuan(t) for t in db.scalars(select(Temuan).order_by(Temuan.prioritas.desc(), Temuan.id))]
+    usulan = dict(db.execute(select(Persetujuan.temuan_id, func.count()).where(Persetujuan.status == "menunggu").group_by(Persetujuan.temuan_id)).all())
+    return [{**_temuan(t), "usulan_menunggu": usulan.get(t.id, 0)} for t in db.scalars(select(Temuan).order_by(Temuan.prioritas.desc(), Temuan.id))]
 
 
 @app.get("/api/temuan/{id_}")
