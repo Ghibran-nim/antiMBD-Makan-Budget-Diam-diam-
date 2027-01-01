@@ -154,6 +154,7 @@ dialog { border: 0; border-radius: 10px; padding: 1.4rem 1.5rem 1.5rem; width: m
 @media (min-width: 1280px) {
   .badan { grid-template-columns: minmax(0, 1fr) 19.5rem; column-gap: 2.25rem; grid-template-rows: auto auto 1fr; } .badan > * { grid-column: 1; } .badan > .sisi { grid-column: 2; grid-row: 1 / span 9; border-left: 1px solid var(--garis); padding-left: 1.75rem; }
 }
+@media (min-width: 1280px) and (max-width: 1500px) { .banding dl > div { grid-template-columns: 9.25rem minmax(0, 1fr); gap: .5rem; } .banding dd { grid-template-columns: 5.25rem minmax(0, 1fr); gap: .75rem; } }
 @media (max-width: 1100px) { .rangka { grid-template-columns: 10rem minmax(0, 1fr); } .temuan { grid-template-columns: 18rem minmax(0, 1fr); } .daftar-atas { padding-inline: .75rem; } }
 @media (max-width: 900px) {
   .rangka, .temuan, .pembuka, .antrean article { grid-template-columns: minmax(0, 1fr); } .rangka { grid-template-rows: auto 1fr; }
