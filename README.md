@@ -113,11 +113,11 @@ Jalankan **satu worker** saja, karena kunci jejak audit dan antrean pemeriksaan 
 
 ## Contoh pemakaian
 
-1. Masuk sebagai **pengawas**, lalu klik **Periksa**. Dari 62 transaksi, 12 ditandai. Batang berwarna pada grafik membuka kasusnya.
-2. Buka **Temuan**, pilih *Nasi kotak* (TRX-049). Klik **Ubah**, sunting pertanyaannya, lalu **Setujui perubahan**.
+1. Masuk sebagai **pengawas**, lalu klik **Periksa transaksi**. Dari 62 transaksi, 12 ditandai. Kotak hasil berwarna membuka daftar kasusnya.
+2. Buka **Temuan**, pilih *Nasi kotak* (TRX-049). Klik **Ubah usulan**, sunting pertanyaannya, lalu **Setujui perubahan**.
 3. Buka tab baru dan masuk sebagai **pencatat**. Jawab klarifikasi, isi harga pembanding `39.500`, dan lampirkan gambar atau PDF.
-4. Kembali ke tab pengawas, tab **Perlu keputusan**: kasus menjadi *Terjelaskan* dan agen mengusulkan penutupan. Klik **Setujui penutupan**.
-5. Pilih *Brosur* (TRX-052), kasus nota ganda. Teruskan lewat **Ubah**, dengan aksi *Teruskan kasus*.
+4. Kembali ke tab pengawas: kasus menjadi *Terjelaskan* dan agen mengusulkan penutupan. Klik **Setujui penutupan**.
+5. Pilih *Brosur* (TRX-052), kasus nota ganda. Teruskan lewat **Ubah usulan**, dengan aksi *Teruskan kasus*.
 6. Buka **Jejak audit**, lalu klik **Periksa keutuhan**.
 
 | Kode | Kasus demo |
@@ -142,8 +142,8 @@ Tidak ada kata sandi. Saat `MODE_DEMO=1`, halaman masuk menampilkan dua tombol:
 
 | Tombol | Hak |
 | --- | --- |
-| Masuk sebagai pengawas | Memeriksa, memutuskan usulan, membaca jejak audit |
-| Masuk sebagai pencatat | Mengunggah data, menjawab klarifikasi |
+| Masuk sebagai pengawas demo | Memeriksa, memutuskan usulan, membaca jejak audit |
+| Masuk sebagai pencatat demo | Mengunggah data, menjawab klarifikasi |
 
 Akun demo tidak bisa dipakai saat `MODE_DEMO=0`, dan data demo tidak bisa dimuat bila sudah ada akun kerja.
 
@@ -225,4 +225,4 @@ Mode AI diuji dengan server Gemini tiruan: pemilihan alat, model yang mencoba me
 
 Hak cipta © 2026 tim titut penakluk gdgoc. Panitia Tech League 2026 boleh memublikasikan karya ini untuk dokumentasi dan promosi nonkomersial dengan mencantumkan nama tim.
 
-Pustaka pihak ketiga: React, Vite, FastAPI, SQLAlchemy, Pydantic (MIT); Uvicorn, HTTPX, scikit-learn, NumPy, joblib, python-dotenv (BSD); python-multipart (Apache-2.0); Psycopg (LGPL-3.0); huruf Hanken Grotesk (OFL-1.1). Layanan: Gemini API dan Supabase. Rujukan desain dicatat di [docs/desain.md](docs/desain.md). Seluruh data contoh fiktif.
+Pustaka pihak ketiga: React, Vite, FastAPI, SQLAlchemy, Pydantic (MIT); Uvicorn, HTTPX, scikit-learn, NumPy, joblib, python-dotenv (BSD); python-multipart (Apache-2.0); Psycopg (LGPL-3.0); huruf Archivo (OFL-1.1). Layanan: Gemini API dan Supabase. Seluruh data contoh fiktif.

@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 import { api, token } from './api.js'
-import { Galat, useKirim, useMuat } from './umum.jsx'
-import { CONTOH } from './contoh.js'
-import Bentang, { Keterangan } from './Bentang.jsx'
+import { Galat, useKirim } from './umum.jsx'
 import Pemeriksaan from './Pemeriksaan.jsx'
-import Temuan, { perluKeputusan } from './Temuan.jsx'
+import Temuan from './Temuan.jsx'
+import Banding from './Banding.jsx'
 import Data from './Data.jsx'
 import Klarifikasi from './Klarifikasi.jsx'
 import { Audit, Evaluasi } from './Audit.jsx'
@@ -14,11 +13,6 @@ const HALAMAN = {
   pengawas: [['pemeriksaan', 'Pemeriksaan', Pemeriksaan], ['temuan', 'Temuan', Temuan], ['data', 'Data', Data], ['audit', 'Jejak audit', Audit], ['evaluasi', 'Evaluasi', Evaluasi]],
   pencatat: [['klarifikasi', 'Klarifikasi', Klarifikasi], ['data', 'Data', Data], ['evaluasi', 'Evaluasi', Evaluasi]],
   admin: [['pengguna', 'Pengguna', Pengguna], ['audit', 'Jejak audit', Audit]],
-}
-// Jumlah pekerjaan yang menunggu pengguna, ditampilkan di samping nama halaman.
-const TUGAS = {
-  pengawas: ['temuan', '/temuan', perluKeputusan],
-  pencatat: ['klarifikasi', '/klarifikasi', (k) => !k.dijawab && !k.ditutup],
 }
 const rute = () => window.location.hash.replace(/^#\/?/, '').split('/')
 
@@ -61,73 +55,61 @@ export default function App() {
   const daftar = HALAMAN[saya.peran]
   const [kunci, , Isi] = [...daftar, ['akun', 'Akun', Akun]].find(([k]) => k === r[0]) || daftar[0]
   return (
-    <div className="rangka">
-      <Samping daftar={daftar} kunci={kunci} saya={saya} keluar={keluar} />
-      <main className={`isi hal-${kunci}`}><Isi info={info} saya={saya} param={r[1]} gantiSesi={gantiSesi} keluar={keluar} /></main>
-    </div>
+    <>
+      <header className="kepala">
+        <a href="#/"><Merek /></a>
+        <nav aria-label="Halaman">
+          {daftar.map(([k, n]) => <a key={k} href={`#/${k}`} aria-current={k === kunci ? 'page' : undefined}>{n}</a>)}
+        </nav>
+        <div className="saya">
+          <a href="#/akun" aria-current={kunci === 'akun' ? 'page' : undefined}>{saya.nama}</a>
+          <button className="tautan" onClick={keluar}>Keluar</button>
+        </div>
+      </header>
+      <main className="isi"><Isi info={info} saya={saya} param={r[1]} gantiSesi={gantiSesi} keluar={keluar} /></main>
+    </>
   )
 }
 
-const Merek = () => (
-  <span className="merek">
-    <img src="/logo.svg" alt="" width="26" height="26" />
-    antinyawit
-  </span>
-)
-
-function Samping({ daftar, kunci, saya, keluar }) {
-  const [halaman, jalur, saring] = TUGAS[saya.peran] || []
-  const { data, muat } = useMuat(jalur, 15000)
-  useEffect(() => {
-    window.addEventListener('tugas-berubah', muat)
-    return () => window.removeEventListener('tugas-berubah', muat)
-  }, [muat])
-  const n = data?.filter(saring).length
-  return (
-    <header className="samping">
-      <a href="#/" aria-label="antinyawit, halaman utama"><Merek /></a>
-      <nav aria-label="Halaman">
-        {daftar.map(([k, nama]) => (
-          <a key={k} href={`#/${k}`} aria-current={k === kunci ? 'page' : undefined}>{nama}{k === halaman && n > 0 && <span aria-label={`${n} menunggu Anda`}>{n}</span>}</a>
-        ))}
-      </nav>
-      <div className="saya"><a href="#/akun" aria-current={kunci === 'akun' ? 'page' : undefined}>{saya.nama}</a><button className="tautan" onClick={keluar}>Keluar</button></div>
-    </header>
-  )
-}
-
-const PERAN = [['pengawas', 'Masuk sebagai pengawas', 'Memeriksa temuan dan mengambil keputusan'], ['pencatat', 'Masuk sebagai pencatat', 'Mengunggah data dan menjawab klarifikasi']]
+const Merek = () => <span className="merek"><img src="/logo.svg" alt="" width="30" height="30" />antinyawit</span>
 
 function Masuk({ info, selesai }) {
   const { sibuk, galat, kirim } = useKirim()
   const [f, setF] = useState({ username: '', sandi: '' })
   return (
     <main className="masuk">
-      <Merek />
-      <div className="pembuka">
-        <div>
-          <h1>Lihat pengeluaran mana yang perlu dijelaskan</h1>
-          <p>Agen membandingkan setiap transaksi dengan harga acuan, jumlah penerima, nota, dan anggaran. Keputusan tetap di tangan Anda.</p>
-        </div>
-        <div className="pintu">
-          {info.mode_demo && PERAN.map(([peran, nama, guna]) => (
-            <button key={peran} className={peran === 'pengawas' ? 'utama' : ''} disabled={sibuk} onClick={() => kirim(async () => selesai(await api('/masuk-demo', { badan: { peran } })))}><b>{nama}</b><span>{guna}</span></button>
-          ))}
-          <details open={!info.mode_demo}>
-            <summary>Masuk dengan akun</summary>
-            <form onSubmit={(e) => { e.preventDefault(); kirim(async () => selesai(await api('/masuk', { badan: f }))) }}>
-              <label>Nama pengguna<input required autoComplete="username" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} /></label>
-              <label>Kata sandi<input required type="password" autoComplete="current-password" value={f.sandi} onChange={(e) => setF({ ...f, sandi: e.target.value })} /></label>
-              <button disabled={sibuk}>Masuk</button>
-            </form>
-          </details>
-          <Galat e={galat} />
-        </div>
-      </div>
-      <section className="contoh" aria-label="Contoh hasil pemeriksaan">
-        <div className="contoh-atas"><p>62 transaksi kegiatan, September sampai Desember. Data contoh, seluruhnya fiktif.</p><Keterangan isi={CONTOH} /></div>
-        <Bentang isi={CONTOH} sorot="TRX-050" />
+      <section>
+        <Merek />
+        <h1>Temukan pengeluaran yang perlu dijelaskan</h1>
+        <p className="pengantar">Agen membandingkan setiap transaksi dengan acuan dan mengumpulkan buktinya. Anda yang memutuskan.</p>
+        {info.mode_demo && (
+          <div className="demo">
+            <button className="utama" disabled={sibuk} onClick={() => kirim(async () => selesai(await api('/masuk-demo', { badan: { peran: 'pengawas' } })))}>Masuk sebagai pengawas demo</button>
+            <button disabled={sibuk} onClick={() => kirim(async () => selesai(await api('/masuk-demo', { badan: { peran: 'pencatat' } })))}>Masuk sebagai pencatat demo</button>
+            <p className="kecil">Pengawas memeriksa dan memutuskan. Pencatat mengunggah data dan menjawab klarifikasi. Semua data demo fiktif.</p>
+          </div>
+        )}
+        <details open={!info.mode_demo}>
+          <summary>Masuk dengan akun</summary>
+          <form onSubmit={(e) => { e.preventDefault(); kirim(async () => selesai(await api('/masuk', { badan: f }))) }}>
+            <label>Nama pengguna<input required autoComplete="username" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} /></label>
+            <label>Kata sandi<input required type="password" autoComplete="current-password" value={f.sandi} onChange={(e) => setF({ ...f, sandi: e.target.value })} /></label>
+            <button disabled={sibuk}>Masuk</button>
+          </form>
+        </details>
+        <Galat e={galat} />
       </section>
+      <div className="meja">
+        <figure className="rangkap">
+          <div className="lembar perlu_ditinjau" aria-hidden="true" /><div className="lembar butuh_bukti" aria-hidden="true" />
+          <div className="lembar depan">
+            <p className="atas"><b>Nasi kotak</b><b>Rp4.920.000</b></p>
+            <p>120 kotak, Divisi Konsumsi</p>
+            <Banding alat="kueri_harga_acuan" hasil={{ nilai: 'janggal', data: { harga: 41000, acuan: 25000 } }} />
+          </div>
+          <figcaption>Contoh dari data demo fiktif</figcaption>
+        </figure>
+      </div>
     </main>
   )
 }

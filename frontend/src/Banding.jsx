@@ -26,27 +26,27 @@ function baris(alat, d, x) {
   }
 }
 
-/** Garis tegak menandai acuan di semua baris, sehingga kelebihannya terbaca tanpa menghitung. */
 function Batang({ isi, fmt, tandai }) {
   const maks = Math.max(...isi.map(([, n]) => n))
-  const [[, nilai], [, acuan]] = isi
+  const [, nilai] = isi[0]
+  const [, acuan] = isi[1]
   const beda = nilai - acuan
-  const pst = (n) => `${(n / maks) * 100}%`
   return (
-    <div className="banding">
-      <dl style={{ '--acuan': pst(acuan) }}>
-        {isi.map(([nama, n], i) => {
-          const lebih = tandai && i === 0 && beda > 0
-          return (
-            <div key={nama} className={i === 0 ? 'diperiksa' : ''}>
-              <dt>{nama}</dt>
-              <dd><b>{fmt(n)}</b><span className="rel" aria-hidden="true"><i style={{ width: pst(lebih ? acuan : n) }} />{lebih && <i className="lebih" style={{ width: pst(beda) }} />}</span></dd>
-            </div>
-          )
-        })}
-      </dl>
-      {tandai && beda !== 0 && <p className="selisih"><b>{fmt(Math.abs(beda))}</b> {beda > 0 ? 'di atas' : 'di bawah'} {isi[1][0].toLowerCase()}</p>}
-    </div>
+    <dl className="batang">
+      {isi.map(([nama, n], i) => {
+        const lebih = tandai && i === 0 && beda > 0
+        return (
+          <div key={nama} className={i === 0 ? 'diperiksa' : ''}>
+            <dt>{nama}</dt>
+            <dd>
+              <b>{fmt(n)}</b>
+              <span className="rel" aria-hidden="true"><i style={{ width: `${((lebih ? acuan : n) / maks) * 100}%` }} />{lebih && <i className="lebih" style={{ width: `${(beda / maks) * 100}%` }} />}</span>
+              {tandai && i === 0 && beda !== 0 && <em>{fmt(Math.abs(beda))} {beda > 0 ? 'di atas' : 'di bawah'} {isi[1][0].toLowerCase()}</em>}
+            </dd>
+          </div>
+        )
+      })}
+    </dl>
   )
 }
 
@@ -54,15 +54,14 @@ function Batang({ isi, fmt, tandai }) {
 export default function Banding({ alat, hasil, x }) {
   const d = hasil.data || {}
   const tandai = hasil.nilai !== 'wajar'
-  const sama = (a, b) => (a === b ? 'sama' : undefined)
   if (alat === 'cari_nota_serupa' && x && d.ditemukan?.length) {
     return (
       <div className="gulir"><table className="pasangan">
         <thead><tr><td /><th scope="col">{x.kode}</th>{d.ditemukan.slice(0, 3).map((t) => <th scope="col" key={t.kode}>{t.kode}</th>)}</tr></thead>
         <tbody>
-          <tr><th scope="row">Tanggal</th><td>{tgl(x.tanggal)}</td>{d.ditemukan.slice(0, 3).map((t) => <td key={t.kode} className={sama(t.tanggal, x.tanggal)}>{tgl(t.tanggal)}</td>)}</tr>
-          <tr><th scope="row">Total</th><td>{rp(x.total)}</td>{d.ditemukan.slice(0, 3).map((t) => <td key={t.kode} className={sama(t.total, x.total)}>{rp(t.total)}</td>)}</tr>
-          <tr><th scope="row">Kesamaan</th><td />{d.ditemukan.slice(0, 3).map((t) => <td key={t.kode} className="sama">{t.alasan}</td>)}</tr>
+          <tr><th scope="row">Tanggal</th><td>{tgl(x.tanggal)}</td>{d.ditemukan.slice(0, 3).map((t) => <td key={t.kode}>{tgl(t.tanggal)}</td>)}</tr>
+          <tr><th scope="row">Total</th><td>{rp(x.total)}</td>{d.ditemukan.slice(0, 3).map((t) => <td key={t.kode}>{rp(t.total)}</td>)}</tr>
+          <tr><th scope="row">Kesamaan</th><td>Diperiksa</td>{d.ditemukan.slice(0, 3).map((t) => <td key={t.kode}>{t.alasan}</td>)}</tr>
         </tbody>
       </table></div>
     )

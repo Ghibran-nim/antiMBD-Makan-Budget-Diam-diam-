@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api.js'
-import { Ekspor, Galat, NAMA_LOG, bil, useKirim, useMuat } from './umum.jsx'
-
-const hari = (s) => new Date(`${s}Z`).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-const pukul = (s) => new Date(`${s}Z`).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+import { Ekspor, Galat, NAMA_LOG, bil, jam, useKirim, useMuat } from './umum.jsx'
 
 export function Audit() {
   const [jenis, setJenis] = useState('')
@@ -18,27 +15,22 @@ export function Audit() {
     setHabis(b.length < 100)
   })
   useEffect(() => { muat() }, [jenis])
-  const perHari = baris.reduce((h, l) => { const k = hari(l.waktu); if (h.at(-1)?.[0] === k) h.at(-1)[1].push(l); else h.push([k, [l]]); return h }, [])
   return (
     <>
-      <div className="judul">
-        <div><h1>Jejak audit</h1><p>Setiap catatan menyimpan sidik catatan sebelumnya, sehingga perubahan pada catatan lama dapat diketahui.</p></div>
-        <div className="baris"><Ekspor jalur="/ekspor/audit" nama="jejak-audit">Ekspor CSV</Ekspor><button disabled={c.sibuk} onClick={() => c.kirim(async () => setRantai(await api('/audit/periksa')))}>Periksa keutuhan</button></div>
-      </div>
-      <div className="saring">
+      <h1>Jejak audit</h1>
+      <p>Setiap baris menyimpan sidik baris sebelumnya, sehingga perubahan pada catatan lama dapat diketahui.</p>
+      <div className="baris rapat">
+        <button disabled={c.sibuk} onClick={() => c.kirim(async () => setRantai(await api('/audit/periksa')))}>Periksa keutuhan</button>
+        <Ekspor jalur="/ekspor/audit" nama="jejak-audit">Ekspor CSV</Ekspor>
+        {rantai && <span role="status" className={rantai.utuh ? 'berhasil' : 'galat'}>{rantai.utuh ? `Utuh, ${bil(rantai.jumlah)} catatan cocok.` : `Tidak cocok mulai catatan nomor ${rantai.rusak_di}.`}</span>}
         <label className="sebaris">Jenis<select value={jenis} onChange={(e) => setJenis(e.target.value)}><option value="">Semua</option>{Object.entries(NAMA_LOG).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
-        {rantai && <span role="status" className={rantai.utuh ? 'berhasil' : 'rusak'}>{rantai.utuh ? `Utuh. ${bil(rantai.jumlah)} catatan cocok.` : `Tidak cocok mulai catatan nomor ${rantai.rusak_di}.`}</span>}
       </div>
       <Galat e={m.galat || c.galat} />
-      {perHari.map(([h, l]) => (
-        <section key={h} className="hari"><h2>{h}</h2>
-          <ol>{l.map((l) => (
-            <li key={l.id}><time>{pukul(l.waktu)}</time><span className="redup">{l.aktor}</span><div><p>{l.pesan}</p>
-              {Object.keys(l.data).length > 0 && <details><summary>Rincian</summary><pre>{JSON.stringify(l.data, null, 2)}</pre></details>}</div><code title={`Sidik lengkap: ${l.hash}`}>{l.hash.slice(0, 8)}</code></li>
-          ))}</ol>
-        </section>
-      ))}
-      {!baris.length && !m.sibuk && !m.galat && <div className="hampa"><p>Belum ada catatan.</p></div>}
+      <ol className="log penuh">{baris.map((l) => (
+        <li key={l.id} className={l.jenis}><span>{NAMA_LOG[l.jenis] || l.jenis}</span><div><p>{l.pesan}</p><span className="kecil">{l.aktor}, {jam(l.waktu)}, sidik {l.hash.slice(0, 10)}</span>
+          {Object.keys(l.data).length > 0 && <details><summary>Rincian</summary><pre>{JSON.stringify(l.data, null, 2)}</pre></details>}</div></li>
+      ))}</ol>
+      {!baris.length && !m.sibuk && !m.galat && <p className="hampa">Belum ada catatan.</p>}
       {!habis && baris.length > 0 && <button disabled={m.sibuk} onClick={() => muat(baris)}>Muat yang lebih lama</button>}
     </>
   )

@@ -18,9 +18,9 @@ export default function Klarifikasi() {
   return (
     <>
       <h1>Klarifikasi</h1>
-      {!buka.length && <div className="hampa"><p><b>Semua pertanyaan sudah dijawab.</b> Pertanyaan baru muncul di sini setelah pengawas menyetujuinya.</p></div>}
-      <div className="antrean">{buka.map((k) => <Pertanyaan key={k.id} k={k} selesai={muat} />)}</div>
-      {lama.length > 0 && <><h2>Sudah selesai</h2><ul className="selesai-daftar">{lama.map((k) => (
+      {!buka.length && <p className="hampa">Tidak ada pertanyaan yang menunggu jawaban.</p>}
+      <div className="kartu">{buka.map((k) => <Pertanyaan key={k.id} k={k} selesai={muat} />)}</div>
+      {lama.length > 0 && <><h2>Sudah selesai</h2><ul className="tes">{lama.map((k) => (
         <li key={k.id}><b>{k.transaksi.kode}, {k.transaksi.barang}</b><span>{k.pertanyaan}</span>{k.dijawab ? <span>Jawaban: {k.jawaban}</span> : <span>Kasus ditutup sebelum dijawab.</span>}
           {k.dijawab && <span className="kecil">Dijawab {jam(k.dijawab)}</span>}{k.nama_berkas && <LihatBerkas jalur={`/klarifikasi/${k.id}/berkas`} nama={k.nama_berkas} />}</li>
       ))}</ul></>}
@@ -36,16 +36,13 @@ function Pertanyaan({ k, selesai }) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
     if (!berkas) form.delete('berkas')
-    kirim(async () => { await api(`/klarifikasi/${k.id}/jawab`, { form }); await selesai(); window.dispatchEvent(new Event('tugas-berubah')) })
+    kirim(async () => { await api(`/klarifikasi/${k.id}/jawab`, { form }); await selesai() })
   }
   return (
-    <article>
-      <header>
-        <h2>{k.pertanyaan}</h2>
-        <dl className="rincian">
-          {[['Barang', x.barang], ['Total', rp(x.total)], ['Jumlah', `${bil(x.jumlah)} ${x.satuan}, ${rp(x.harga_satuan)} per satuan`], ['Tanggal', tgl(x.tanggal)], ['Unit kerja', x.unit_kerja], ['Vendor', x.vendor], ['Kode', x.kode]].map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{v}</dd></div>)}
-        </dl>
-      </header>
+    <article className="lembar">
+      <header className="lembar butuh_bukti"><h2>{x.barang}</h2>
+      <p className="kecil">{x.kode}, {tgl(x.tanggal)}, {x.unit_kerja}, {x.vendor}. {bil(x.jumlah)} {x.satuan} × {rp(x.harga_satuan)} = {rp(x.total)}</p>
+      <p className="tanya">{k.pertanyaan}</p></header>
       <form onSubmit={jawab}>
         <label>Jawaban<textarea name="jawaban" required minLength={3} maxLength={2000} rows={3} /></label>
         {ISIAN.filter(([s]) => s.some((a) => k.sinyal.includes(a))).map(([, n, l, m]) => <label key={n}>{l}<input name={n} inputMode={m} maxLength={80} /></label>)}
