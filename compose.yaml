@@ -1,0 +1,28 @@
+# Hosting di server sendiri:  isi .env (lihat .env.example), lalu  docker compose up -d --build
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports: ["127.0.0.1:8000:8000"]   # taruh Caddy atau Nginx di depannya untuk HTTPS
+    environment:
+      DATABASE_URL: postgresql://antinyawit:${SANDI_DB:?isi SANDI_DB di .env}@db:5432/antinyawit
+      SECRET_KEY: ${SECRET_KEY:?isi SECRET_KEY di .env}
+      ADMIN_SANDI: ${ADMIN_SANDI:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      MODE_DEMO: "0"
+    depends_on:
+      db: { condition: service_healthy }
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: antinyawit
+      POSTGRES_DB: antinyawit
+      POSTGRES_PASSWORD: ${SANDI_DB}
+    volumes: ["data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U antinyawit"]
+      interval: 5s
+      retries: 12
+volumes:
+  data:

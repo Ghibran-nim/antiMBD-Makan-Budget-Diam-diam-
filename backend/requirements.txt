@@ -1,10 +1,10 @@
-fastapi>=0.115
-uvicorn[standard]>=0.30
-sqlalchemy>=2.0
-psycopg[binary]>=3.2
-python-dotenv>=1.0
-python-multipart>=0.0.9
-httpx>=0.27
-numpy>=1.26
+fastapi==0.168.5
+uvicorn[standard]==0.58.0
+sqlalchemy==2.1.10
+psycopg[binary]==3.3.11
+python-dotenv==1.2.5
+python-multipart==0.0.37
+httpx==0.29.0
+numpy==2.5.5
 scikit-learn==1.10.0  # berkas model terikat versi ini; versi lain akan melatih ulang saat mulai
-joblib>=1.4
+joblib==1.6.0

@@ -7,43 +7,66 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
-from . import aksi, demo, gemini, konfigurasi as k, layanan
+from . import akun, aksi, demo, ekspor, gemini, konfigurasi as k, layanan
 from .audit import catat, periksa_rantai
 from .basisdata import (Bukti, HargaAcuan, Anggaran, Klarifikasi, LogAgen, Pemeriksaan, Penerima, Pengguna,
                         Persetujuan, Sesi, Temuan, Transaksi, sekarang, siapkan_tabel)
 
 from .impor import KOLOM, GalatImpor, angka, impor
-from .keamanan import ambil_db, buat_token, cocok_sandi, pengguna_aktif, wajib_peran
+from .keamanan import ambil_db, pengguna_aktif, wajib_peran
 from .model import META, muat_model
 
 
 @asynccontextmanager
 async def hidup(_: FastAPI):
+    k.periksa_produksi()
     siapkan_tabel()
     with Sesi() as db:
         if k.MODE_DEMO:
             demo.pastikan_akun(db)
+            if n := demo.isi_bila_kosong(db):
+                catat(db, "sistem", "data", f"Data demo dimuat ({n} transaksi).")
+        akun.pastikan_admin(db)
         layanan.pulihkan(db)
     muat_model()
     yield
 
 
-app = FastAPI(title="antinyawit", version="1.0.0", lifespan=hidup)
+app = FastAPI(title="antinyawit", version="1.1.0", lifespan=hidup,
+              **({"docs_url": None, "redoc_url": None, "openapi_url": None} if k.PRODUKSI else {}))
 if k.ASAL_CORS:
     app.add_middleware(CORSMiddleware, allow_origins=k.ASAL_CORS, allow_methods=["*"], allow_headers=["*"])
 
-pencatat, pengawas = wajib_peran("pencatat"), wajib_peran("pengawas")
+app.include_router(akun.rute)
+app.include_router(ekspor.rute)
+
+pencatat, pengawas, pembaca_audit = wajib_peran("pencatat"), wajib_peran("pengawas"), wajib_peran("pengawas", "admin")
+MAKS_KIRIMAN = k.MAKS_UKURAN_GAMBAR + 1024 * 1024
 
 
 @app.middleware("http")
 async def kepala_aman(req: Request, lanjut):
+    if req.method in ("POST", "PATCH", "PUT"):
+        panjang = req.headers.get("content-length", "")
+        if "transfer-encoding" in req.headers or (panjang.isdigit() and int(panjang) > MAKS_KIRIMAN):
+            return JSONResponse({"detail": "Kiriman terlalu besar. Maksimal 6 MB per berkas."}, 413)
     r = await lanjut(req)
     r.headers["X-Content-Type-Options"] = "nosniff"
     r.headers["X-Frame-Options"] = "DENY"
     r.headers["Referrer-Policy"] = "no-referrer"
+    r.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if req.url.path not in ("/docs", "/redoc"):  # hanya ada di luar produksi dan memuat berkas dari CDN
+        r.headers["Content-Security-Policy"] = ("default-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                                                "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+    if req.url.scheme == "https":
+        r.headers["Strict-Transport-Security"] = "max-age=31536000"
+    if req.url.path.startswith("/api/"):
+        r.headers.setdefault("Cache-Control", "no-store")
+    else:  # nama berkas di /assets memuat sidik isinya, jadi boleh disimpan selamanya
+        r.headers["Cache-Control"] = "public, max-age=31536000, immutable" if req.url.path.startswith("/assets/") and r.status_code == 200 else "no-cache"
     return r
 
 
@@ -74,49 +97,23 @@ def _baris(o, *buang) -> dict:
 
 
 # ---------- masuk ----------
-class Masuk(BaseModel):
-    username: str = Field(max_length=60)
-    sandi: str = Field(max_length=200)
-
-
-class MasukDemo(BaseModel):
-    peran: str
-
-
-def _sesi(p: Pengguna) -> dict:
-    return {"token": buat_token(p), "pengguna": {"username": p.username, "nama": p.nama, "peran": p.peran}}
-
-
 @app.get("/api/info")
 def info():
     return {"mode_demo": k.MODE_DEMO, "llm_tersedia": gemini.tersedia(), "model_llm": k.GEMINI_MODEL if gemini.tersedia() else None}
 
 
-@app.post("/api/masuk")
-def masuk(d: Masuk, db: Session = Depends(ambil_db)):
-    p = db.scalar(select(Pengguna).where(Pengguna.username == d.username))
-    if not cocok_sandi(d.sandi, p.sandi_hash if p else None):
-        raise HTTPException(401, "Nama pengguna atau kata sandi salah.")
-    return _sesi(p)
-
-
-@app.post("/api/masuk-demo")
-def masuk_demo(d: MasukDemo, db: Session = Depends(ambil_db)):
-    p = db.scalar(select(Pengguna).where(Pengguna.username == f"demo-{d.peran}")) if k.MODE_DEMO else None
-    if not p:
-        raise HTTPException(404, "Akun demo tidak tersedia.")
-    return _sesi(p)
-
-
-@app.get("/api/saya")
-def saya(p: Pengguna = Depends(pengguna_aktif)):
-    return {"username": p.username, "nama": p.nama, "peran": p.peran}
+@app.get("/api/sehat")
+def sehat(db: Session = Depends(ambil_db)):
+    db.execute(text("SELECT 1"))
+    return {"ok": True}
 
 
 @app.post("/api/demo/muat")
 def muat_demo(p: Pengguna = Depends(pengguna_aktif), db: Session = Depends(ambil_db)):
     if not k.MODE_DEMO:
         raise HTTPException(404, "Mode demo tidak aktif.")
+    if demo.data_asli_ada(db):
+        raise HTTPException(409, "Sudah ada akun kerja di sini. Data demo tidak dimuat agar data asli tidak terhapus.")
     if db.scalar(select(Pemeriksaan.id).where(Pemeriksaan.status == "berjalan")) or db.scalar(select(Temuan.id).where(Temuan.status == "diperiksa_ulang")):
         raise HTTPException(409, "Tunggu pemeriksaan selesai.")
     n = demo.muat_ulang(db)
@@ -150,6 +147,24 @@ def unggah(jenis: str, berkas: UploadFile = File(...), p: Pengguna = Depends(pen
     n = impor(db, jenis, berkas.file.read(k.MAKS_UKURAN_CSV + 1), berkas.filename or "tanpa-nama.csv")
     catat(db, p.username, "data", f"{n} baris {jenis.replace('_', ' ')} diunggah.", data={"berkas": berkas.filename})
     return {"baris": n}
+
+
+class Pembatalan(BaseModel):
+    alasan: str = Field(min_length=5, max_length=300)
+
+
+@app.post("/api/transaksi/{id_}/batalkan")
+def batalkan_transaksi(id_: int, d: Pembatalan, p: Pengguna = Depends(pencatat), db: Session = Depends(ambil_db)):
+    """Membuang baris yang salah unggah. Isinya tetap tersimpan di jejak audit."""
+    t = _ambil(db, Transaksi, id_)
+    if db.scalar(select(Pemeriksaan.id).where(Pemeriksaan.status == "berjalan")):
+        raise HTTPException(409, "Tunggu pemeriksaan selesai.")
+    if any(x.transaksi_id == id_ or t.kode in x.terkait for x in db.scalars(select(Temuan))):
+        raise HTTPException(409, f"{t.kode} sudah menjadi bagian dari temuan. Jelaskan lewat klarifikasi.")
+    isi = {**_baris(t), "unit_kerja": t.unit.nama}
+    db.delete(t)
+    catat(db, p.username, "data", f"Transaksi {t.kode} dibatalkan: {d.alasan.strip()}", data=isi)
+    return {"ok": True}
 
 
 def _baca_berkas(f: UploadFile, pdf: bool) -> tuple[bytes, str]:
@@ -382,7 +397,7 @@ def berkas_klarifikasi(id_: int, _: Pengguna = Depends(pengguna_aktif), db: Sess
 
 # ---------- audit dan evaluasi ----------
 @app.get("/api/audit")
-def audit(sebelum: int | None = None, jenis: str = "", _: Pengguna = Depends(pengawas), db: Session = Depends(ambil_db)):
+def audit(sebelum: int | None = None, jenis: str = "", _: Pengguna = Depends(pembaca_audit), db: Session = Depends(ambil_db)):
     q = select(LogAgen).order_by(LogAgen.id.desc()).limit(100)
     if sebelum:
         q = q.where(LogAgen.id < sebelum)
@@ -392,7 +407,7 @@ def audit(sebelum: int | None = None, jenis: str = "", _: Pengguna = Depends(pen
 
 
 @app.get("/api/audit/periksa")
-def audit_periksa(_: Pengguna = Depends(pengawas), db: Session = Depends(ambil_db)):
+def audit_periksa(_: Pengguna = Depends(pembaca_audit), db: Session = Depends(ambil_db)):
     return periksa_rantai(db)
 
 

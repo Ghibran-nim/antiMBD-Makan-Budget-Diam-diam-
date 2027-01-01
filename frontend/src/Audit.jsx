@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api.js'
-import { Galat, NAMA_LOG, bil, useKirim, useMuat } from './umum.jsx'
+import { Ekspor, Galat, NAMA_LOG, bil, useKirim, useMuat } from './umum.jsx'
 
 const hari = (s) => new Date(`${s}Z`).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 const pukul = (s) => new Date(`${s}Z`).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
@@ -23,7 +23,7 @@ export function Audit() {
     <>
       <div className="judul">
         <div><h1>Jejak audit</h1><p>Setiap catatan menyimpan sidik catatan sebelumnya, sehingga perubahan pada catatan lama dapat diketahui.</p></div>
-        <button disabled={c.sibuk} onClick={() => c.kirim(async () => setRantai(await api('/audit/periksa')))}>Periksa keutuhan</button>
+        <div className="baris"><Ekspor jalur="/ekspor/audit" nama="jejak-audit">Ekspor CSV</Ekspor><button disabled={c.sibuk} onClick={() => c.kirim(async () => setRantai(await api('/audit/periksa')))}>Periksa keutuhan</button></div>
       </div>
       <div className="saring">
         <label className="sebaris">Jenis<select value={jenis} onChange={(e) => setJenis(e.target.value)}><option value="">Semua</option>{Object.entries(NAMA_LOG).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>

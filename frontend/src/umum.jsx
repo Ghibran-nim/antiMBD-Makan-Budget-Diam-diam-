@@ -112,4 +112,28 @@ export function LihatBerkas({ jalur, nama }) {
   )
 }
 
-export const NAMA_LOG = { rencana: 'Rencana', alat: 'Alat', usulan: 'Usulan', pagar: 'Pagar', galat: 'Galat', aksi: 'Aksi', keputusan: 'Keputusan', jawaban: 'Jawaban', instruksi: 'Instruksi', data: 'Data' }
+export const NAMA_LOG = { rencana: 'Rencana', alat: 'Alat', usulan: 'Usulan', pagar: 'Pagar', galat: 'Galat', aksi: 'Aksi', keputusan: 'Keputusan', jawaban: 'Jawaban', instruksi: 'Instruksi', data: 'Data', akun: 'Akun' }
+
+/** Mengunduh CSV dari server; tautan biasa tidak membawa token masuk. */
+export function Ekspor({ jalur, nama, children, className }) {
+  const { sibuk, galat, kirim } = useKirim()
+  const unduh = () => kirim(async () => simpanBerkas(await api(jalur, { mentah: true }), `${nama}-${new Date().toLocaleDateString('sv')}.csv`))
+  return <><button className={className} disabled={sibuk} onClick={unduh}>{sibuk ? 'Menyiapkan…' : children}</button><Galat e={galat} /></>
+}
+
+export function simpanBerkas(blob, nama) {
+  const u = URL.createObjectURL(blob)
+  Object.assign(document.createElement('a'), { href: u, download: nama }).click()
+  setTimeout(() => URL.revokeObjectURL(u), 1000)
+}
+
+export function Dialog({ judul, tutup, children }) {
+  const el = useRef()
+  useEffect(() => { el.current.showModal() }, [])
+  return (
+    <dialog ref={el} onClose={tutup} aria-label={judul}>
+      <div className="judul"><h2>{judul}</h2><button className="tautan" onClick={() => el.current.close()}>Tutup</button></div>
+      {children}
+    </dialog>
+  )
+}

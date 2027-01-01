@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api.js'
 import Banding from './Banding.jsx'
-import { AKSI, Galat, KELUARAN, LihatBerkas, NAMA_ALAT, NAMA_LOG, NILAI, STATUS, Tanda, bil, jam, rp, tgl, useKirim, useMuat } from './umum.jsx'
+import { AKSI, Ekspor, Galat, KELUARAN, LihatBerkas, NAMA_ALAT, NAMA_LOG, NILAI, STATUS, Tanda, bil, jam, rp, tgl, useKirim, useMuat } from './umum.jsx'
 
 const URUTAN = ['perlu_ditinjau', 'butuh_bukti', 'terjelaskan', null]
 export const perluKeputusan = (t) => ['menunggu_keputusan', 'gagal'].includes(t.status) || t.usulan_menunggu > 0
@@ -67,7 +67,7 @@ export default function Temuan({ param, info }) {
     <div className={`temuan ${dipilih ? 'terbuka' : ''}`}>
       <div className="daftar">
         <div className="daftar-atas">
-          <h1>Temuan</h1>
+          <div className="baris antara"><h1>Temuan</h1><Ekspor className="tautan" jalur="/ekspor/temuan" nama="temuan">Ekspor CSV</Ekspor></div>
           <div className="tab" role="group" aria-label="Status kasus">
             {KOTAK.map(([n, nama, f]) => <button key={n} aria-pressed={k === n} onClick={() => { setKotak(n); buka(null) }}>{nama} <span>{data.filter(f).length}</span></button>)}
           </div>

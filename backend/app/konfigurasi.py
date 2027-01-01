@@ -25,7 +25,9 @@ def _url_db() -> str:
 DATABASE_URL = _url_db()
 # Tanpa SECRET_KEY, sesi masuk hangus setiap server dimulai ulang (aman untuk lokal).
 SECRET_KEY = os.getenv("SECRET_KEY") or secrets.token_hex(32)
-MODE_DEMO = _bool("MODE_DEMO", True)
+MODE_DEMO = _bool("MODE_DEMO", False)
+PRODUKSI = _bool("PRODUKSI", False)  # diaktifkan di Dockerfile
+ADMIN_SANDI = os.getenv("ADMIN_SANDI", "")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-helium").strip()
 GEMINI_URL = os.getenv("GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
@@ -45,3 +47,16 @@ BATAS_PERSETUJUAN = int(os.getenv("BATAS_PERSETUJUAN", "5000000"))
 JENDELA_PECAH_HARI = 7
 JENDELA_NOTA_HARI = 14
 JENDELA_PEMBANDING_HARI = 45
+
+
+def periksa_produksi() -> None:
+    """Lebih baik gagal mulai daripada berjalan dengan pengaturan yang menghilangkan data atau sesi."""
+    kurang = []
+    if PRODUKSI and len(os.getenv("SECRET_KEY", "")) < 32:
+        kurang.append("SECRET_KEY minimal 32 karakter")
+    if PRODUKSI and not MODE_DEMO and not os.getenv("DATABASE_URL"):
+        kurang.append("DATABASE_URL (PostgreSQL); berkas SQLite di dalam container hilang saat diganti")
+    if ADMIN_SANDI and len(ADMIN_SANDI) < 12:
+        kurang.append("ADMIN_SANDI minimal 12 karakter")
+    if kurang:
+        raise RuntimeError("Pengaturan belum lengkap: " + "; ".join(kurang) + ".")

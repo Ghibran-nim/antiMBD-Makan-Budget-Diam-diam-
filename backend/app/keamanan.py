@@ -36,23 +36,29 @@ def _ttd(isi: str) -> str:
 
 
 def buat_token(p: Pengguna) -> str:
-    isi = base64.urlsafe_b64encode(json.dumps({"u": p.id, "exp": int(time.time()) + UMUR_TOKEN}).encode()).decode()
+    isi = base64.urlsafe_b64encode(json.dumps({"u": p.id, "v": p.versi_sesi, "exp": int(time.time()) + UMUR_TOKEN}).encode()).decode()
     return f"{isi}.{_ttd(isi)}"
 
 
-def pengguna_aktif(authorization: str = Header(""), db: Session = Depends(ambil_db)) -> Pengguna:
+def sesi_aktif(authorization: str = Header(""), db: Session = Depends(ambil_db)) -> Pengguna:
     token = authorization.removeprefix("Bearer ").strip()
     isi, _, ttd = token.partition(".")
     if isi and hmac.compare_digest(ttd.encode(), _ttd(isi).encode()):
         data = json.loads(base64.urlsafe_b64decode(isi))
-        if data["exp"] > time.time() and (p := db.get(Pengguna, data["u"])):
+        if data["exp"] > time.time() and (p := db.get(Pengguna, data["u"])) and p.aktif and (k.MODE_DEMO or p.sandi_hash) and p.versi_sesi == data.get("v"):
             return p
     raise HTTPException(401, "Sesi berakhir. Silakan masuk lagi.")
 
 
-def wajib_peran(peran: str):
+def pengguna_aktif(p: Pengguna = Depends(sesi_aktif)) -> Pengguna:
+    if p.wajib_ganti:
+        raise HTTPException(403, "Ganti kata sandi awal Anda sebelum melanjutkan.")
+    return p
+
+
+def wajib_peran(*peran: str):
     def cek(p: Pengguna = Depends(pengguna_aktif)) -> Pengguna:
-        if p.peran != peran:
-            raise HTTPException(403, f"Hanya {peran} yang boleh melakukan ini.")
+        if p.peran not in peran:
+            raise HTTPException(403, f"Hanya {' atau '.join(peran)} yang boleh melakukan ini.")
         return p
     return cek

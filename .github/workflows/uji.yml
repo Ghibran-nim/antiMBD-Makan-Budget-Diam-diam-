@@ -1,0 +1,42 @@
+name: uji
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { basis: [sqlite, postgres] }
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: uji, POSTGRES_DB: uji }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      UJI_DATABASE_URL: ${{ matrix.basis == 'postgres' && 'postgresql+psycopg://postgres:uji@localhost:5432/uji' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r backend/requirements-dev.txt
+      - run: python -m pytest -q
+        working-directory: backend
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t antinyawit .
+      - name: Menolak mulai tanpa pengaturan produksi
+        run: "! timeout 60 docker run --rm antinyawit"
+      - name: Jalan bersama PostgreSQL
+        env:
+          SANDI_DB: uji-saja
+          SECRET_KEY: hanya-untuk-uji-otomatis-0123456789
+          ADMIN_SANDI: hanya-untuk-uji
+        run: |
+          docker compose up -d
+          for i in $(seq 40); do curl -fs localhost:8000/api/sehat && break; sleep 2; done
+          curl -fs localhost:8000/ | grep -q antinyawit
+          curl -fs localhost:8000/api/masuk -H 'content-type: application/json' -d '{"username":"admin","sandi":"hanya-untuk-uji"}' | grep -q '"wajib_ganti":true'
+          docker compose logs app | tail -20

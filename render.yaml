@@ -1,15 +1,35 @@
+# Dua layanan terpisah supaya data demo dan data kerja tidak pernah bercampur.
 services:
+  # Untuk juri dan pengunjung: tanpa login, data fiktif, kembali seperti semula setiap server dimulai ulang.
+  - type: web
+    name: antinyawit-demo
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/sehat
+    envVars:
+      - key: MODE_DEMO
+        value: "1"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+
+  # Untuk organisasi: PostgreSQL dan akun sungguhan. Masuk pertama kali: admin + nilai ADMIN_SANDI.
   - type: web
     name: antinyawit
     runtime: docker
+    plan: free
     region: singapore
-    healthCheckPath: /api/info
+    healthCheckPath: /api/sehat
     envVars:
+      - key: MODE_DEMO
+        value: "0"
       - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_SANDI
         generateValue: true
       - key: DATABASE_URL
         sync: false
       - key: GEMINI_API_KEY
         sync: false
-      - key: MODE_DEMO
-        value: "1"

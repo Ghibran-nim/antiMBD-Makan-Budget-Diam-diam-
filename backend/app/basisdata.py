@@ -1,7 +1,7 @@
 from datetime import date, datetime, timezone
 
 from sqlalchemy import (JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, LargeBinary,
-                        String, Text, create_engine, event, text)
+                        String, Text, create_engine, event, inspect, text)
 from sqlalchemy.orm import DeclarativeBase, Mapped, deferred, mapped_column, relationship, sessionmaker
 
 from . import konfigurasi as k
@@ -37,8 +37,11 @@ class Pengguna(Dasar):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(60), unique=True)
     nama: Mapped[str] = mapped_column(String(120))
-    peran: Mapped[str] = mapped_column(String(20))  # pencatat | pengawas
+    peran: Mapped[str] = mapped_column(String(20))  # pencatat | pengawas | admin
     sandi_hash: Mapped[str | None] = mapped_column(String(255))  # kosong = hanya masuk demo
+    aktif: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    wajib_ganti: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    versi_sesi: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))  # naik = semua sesi lama hangus
 
 
 class UnitKerja(Dasar):
@@ -209,6 +212,12 @@ class LogAgen(Dasar):
 
 def siapkan_tabel(m=mesin) -> None:
     Dasar.metadata.create_all(m)
+    # create_all tidak menambah kolom pada tabel lama, jadi basis data versi sebelumnya dilengkapi di sini.
+    ada = {c["name"] for c in inspect(m).get_columns("pengguna")}
+    with m.begin() as kon:
+        for nama, jenis in (("aktif", "BOOLEAN DEFAULT true"), ("wajib_ganti", "BOOLEAN DEFAULT false"), ("versi_sesi", "INTEGER DEFAULT 0")):
+            if nama not in ada:
+                kon.execute(text(f"ALTER TABLE pengguna ADD COLUMN {nama} {jenis} NOT NULL"))
     if m.dialect.name == "postgresql":
         # Supabase membuka skema public lewat API-nya. RLS tanpa kebijakan dan pencabutan hak menutup
         # akses itu; aplikasi tetap bisa membaca karena masuk sebagai pemilik tabel.

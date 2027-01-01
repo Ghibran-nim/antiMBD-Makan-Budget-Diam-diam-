@@ -8,10 +8,12 @@ import Temuan, { perluKeputusan } from './Temuan.jsx'
 import Data from './Data.jsx'
 import Klarifikasi from './Klarifikasi.jsx'
 import { Audit, Evaluasi } from './Audit.jsx'
+import { Akun, GantiSandi, Pengguna } from './Akun.jsx'
 
 const HALAMAN = {
   pengawas: [['pemeriksaan', 'Pemeriksaan', Pemeriksaan], ['temuan', 'Temuan', Temuan], ['data', 'Data', Data], ['audit', 'Jejak audit', Audit], ['evaluasi', 'Evaluasi', Evaluasi]],
   pencatat: [['klarifikasi', 'Klarifikasi', Klarifikasi], ['data', 'Data', Data], ['evaluasi', 'Evaluasi', Evaluasi]],
+  admin: [['pengguna', 'Pengguna', Pengguna], ['audit', 'Jejak audit', Audit]],
 }
 // Jumlah pekerjaan yang menunggu pengguna, ditampilkan di samping nama halaman.
 const TUGAS = {
@@ -50,25 +52,31 @@ export default function App() {
   if (!info || saya === undefined) return <main className="isi"><p>Memuat…</p></main>
   if (!saya) return <Masuk info={info} selesai={(d) => { token.simpan(d.token); window.location.hash = ''; setR(['']); setSaya(d.pengguna) }} />
 
+  const keluar = () => { token.simpan(null); setSaya(null) }
+  const gantiSesi = (d) => { token.simpan(d.token); setSaya(d.pengguna) }
+  if (saya.wajib_ganti) return (
+    <main className="isi wajib"><Merek /><h1>Buat kata sandi Anda sendiri</h1><p>Kata sandi awal hanya untuk masuk pertama kali.</p><GantiSandi selesai={gantiSesi} /><button className="tautan" onClick={keluar}>Keluar</button></main>
+  )
+
   const daftar = HALAMAN[saya.peran]
-  const [kunci, , Isi] = daftar.find(([k]) => k === r[0]) || daftar[0]
+  const [kunci, , Isi] = [...daftar, ['akun', 'Akun', Akun]].find(([k]) => k === r[0]) || daftar[0]
   return (
     <div className="rangka">
-      <Samping daftar={daftar} kunci={kunci} saya={saya} keluar={() => { token.simpan(null); setSaya(null) }} />
-      <main className={`isi hal-${kunci}`}><Isi info={info} saya={saya} param={r[1]} /></main>
+      <Samping daftar={daftar} kunci={kunci} saya={saya} keluar={keluar} />
+      <main className={`isi hal-${kunci}`}><Isi info={info} saya={saya} param={r[1]} gantiSesi={gantiSesi} keluar={keluar} /></main>
     </div>
   )
 }
 
 const Merek = () => (
   <span className="merek">
-    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 12h3v7H1zM6 9h3v10H6zM16 11h3v8h-3z" /><path className="beda" d="M11 1h3v18h-3z" /></svg>
+    <img src="/logo.svg" alt="" width="26" height="26" />
     antinyawit
   </span>
 )
 
 function Samping({ daftar, kunci, saya, keluar }) {
-  const [halaman, jalur, saring] = TUGAS[saya.peran]
+  const [halaman, jalur, saring] = TUGAS[saya.peran] || []
   const { data, muat } = useMuat(jalur, 15000)
   useEffect(() => {
     window.addEventListener('tugas-berubah', muat)
@@ -83,7 +91,7 @@ function Samping({ daftar, kunci, saya, keluar }) {
           <a key={k} href={`#/${k}`} aria-current={k === kunci ? 'page' : undefined}>{nama}{k === halaman && n > 0 && <span aria-label={`${n} menunggu Anda`}>{n}</span>}</a>
         ))}
       </nav>
-      <div className="saya"><span>{saya.nama}</span><button className="tautan" onClick={keluar}>Keluar</button></div>
+      <div className="saya"><a href="#/akun" aria-current={kunci === 'akun' ? 'page' : undefined}>{saya.nama}</a><button className="tautan" onClick={keluar}>Keluar</button></div>
     </header>
   )
 }

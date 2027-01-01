@@ -24,6 +24,8 @@ if (-not (Test-Path "$akar\frontend\dist\index.html")) {
     if ($LASTEXITCODE) { throw 'npm run build gagal.' }
     Pop-Location
 }
+# Di komputer sendiri, mode demo aktif kecuali MODE_DEMO diatur di .env.
+if (-not $env:MODE_DEMO -and -not ((Test-Path "$akar\.env") -and (Select-String -Path "$akar\.env" -Pattern '^\s*MODE_DEMO\s*=\s*\S' -Quiet))) { $env:MODE_DEMO = '1' }
 $sambungan = @()
 if ($Supabase) { $sambungan += $Supabase }
 if ($Gemini) { $sambungan += 'gemini' }

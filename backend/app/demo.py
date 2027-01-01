@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import konfigurasi as k
-from .basisdata import Dasar, LogAgen, Pengguna
+from .basisdata import Dasar, LogAgen, Pengguna, Transaksi
 from .impor import impor
 
 FOLDER = k.AKAR / "data" / "demo"
@@ -17,11 +17,24 @@ def pastikan_akun(db: Session) -> None:
     db.commit()
 
 
-def muat_ulang(db: Session) -> int:
-    """Mengosongkan data kerja lalu mengisi data demo. Jejak audit tetap dipertahankan."""
+def data_asli_ada(db: Session) -> bool:
+    """Ada akun kerja sungguhan berarti data bisa jadi asli, dan tidak boleh ditimpa data demo."""
+    return bool(db.scalar(select(Pengguna.id).where(Pengguna.sandi_hash.is_not(None), Pengguna.peran != "admin").limit(1)))
+
+
+def isi_bila_kosong(db: Session) -> int:
+    return 0 if data_asli_ada(db) or db.scalar(select(Transaksi.id).limit(1)) else muat_ulang(db)
+
+
+def kosongkan(db: Session) -> None:
+    """Mengosongkan data kerja. Akun dan jejak audit tetap dipertahankan."""
     for tabel in reversed(Dasar.metadata.sorted_tables):
         if tabel.name not in (Pengguna.__tablename__, LogAgen.__tablename__):
             db.execute(tabel.delete())
+
+
+def muat_ulang(db: Session) -> int:
+    kosongkan(db)
     n = 0
     for jenis in URUTAN:
         n = impor(db, jenis, (FOLDER / f"{jenis}.csv").read_bytes(), f"{jenis}.csv")
