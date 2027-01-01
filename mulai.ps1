@@ -1,4 +1,4 @@
-# Menyiapkan dan menjalankan antiMBD di Windows.
+# Menyiapkan dan menjalankan antinyawit di Windows.
 #   mulai.ps1                      memakai SQLite, atau database di berkas .env
 #   mulai.ps1 -Supabase REF        menghubungkan ke Supabase dulu; REF adalah ID proyek
 #   mulai.ps1 -Gemini              memasukkan kunci API Gemini dulu
@@ -6,7 +6,7 @@ param([string]$Supabase, [switch]$Gemini)
 $ErrorActionPreference = 'Stop'
 $akar = $PSScriptRoot
 # Venv ditaruh di path pendek karena pemasangan gagal bila path proyek terlalu panjang.
-$venv = if ($env:ANTIMBD_VENV) { $env:ANTIMBD_VENV } else { "$HOME\.antimbd\venv" }
+$venv = if ($env:ANTINYAWIT_VENV) { $env:ANTINYAWIT_VENV } else { "$HOME\.antinyawit\venv" }
 $py = "$venv\Scripts\python.exe"
 
 if (-not (Test-Path $py)) {

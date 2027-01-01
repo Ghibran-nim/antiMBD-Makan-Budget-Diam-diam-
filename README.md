@@ -1,6 +1,6 @@
-# antiMBD (Makan Budget Diam-diam)
+# antinyawit
 
-Agen pemeriksa pengeluaran organisasi. Aplikasi menemukan transaksi yang perlu dijelaskan, menyelidikinya dengan alat yang sesuai, lalu menyerahkan keputusan kepada pengawas. antiMBD tidak memvonis korupsi dan tidak menjatuhkan sanksi.
+Agen pemeriksa pengeluaran organisasi. Aplikasi menemukan transaksi yang perlu dijelaskan, menyelidikinya dengan alat yang sesuai, lalu menyerahkan keputusan kepada pengawas. antinyawit tidak memvonis korupsi dan tidak menjatuhkan sanksi.
 
 ## Menjalankan
 

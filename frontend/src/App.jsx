@@ -49,7 +49,7 @@ export default function App() {
   return (
     <>
       <header className="kepala">
-        <a className="merek" href="#/">antiMBD</a>
+        <a className="merek" href="#/">antinyawit</a>
         <nav aria-label="Halaman">
           {daftar.map(([k, n]) => <a key={k} href={`#/${k}`} aria-current={k === kunci ? 'page' : undefined}>{n}</a>)}
         </nav>
@@ -69,7 +69,7 @@ function Masuk({ info, selesai }) {
   return (
     <main className="masuk">
       <section>
-        <p className="nama"><b>antiMBD</b> Makan Budget Diam-diam</p>
+        <p className="nama"><b>antinyawit</b></p>
         <h1>Temukan pengeluaran yang perlu dijelaskan</h1>
         <p className="pengantar">Agen membandingkan setiap transaksi dengan acuan dan mengumpulkan buktinya. Anda yang memutuskan.</p>
         {info.mode_demo && (

@@ -14,7 +14,7 @@ def _bool(nama: str, bawaan: bool) -> bool:
 
 
 def _url_db() -> str:
-    url = os.getenv("DATABASE_URL") or f"sqlite:///{(AKAR / 'antimbd.db').as_posix()}"
+    url = os.getenv("DATABASE_URL") or f"sqlite:///{(AKAR / 'antinyawit.db').as_posix()}"
     # Supabase/Render memberi awalan postgres://, sedangkan SQLAlchemy butuh nama driver.
     for awalan in ("postgres://", "postgresql://"):
         if url.startswith(awalan):

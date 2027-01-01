@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: antimbd
+    name: antinyawit
     runtime: docker
     region: singapore
     healthCheckPath: /api/info

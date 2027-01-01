@@ -31,7 +31,7 @@ async def hidup(_: FastAPI):
     yield
 
 
-app = FastAPI(title="antiMBD", version="1.0.0", lifespan=hidup)
+app = FastAPI(title="antinyawit", version="1.0.0", lifespan=hidup)
 if k.ASAL_CORS:
     app.add_middleware(CORSMiddleware, allow_origins=k.ASAL_CORS, allow_methods=["*"], allow_headers=["*"])
 

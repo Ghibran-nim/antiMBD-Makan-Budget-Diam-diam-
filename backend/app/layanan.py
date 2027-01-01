@@ -15,7 +15,7 @@ from .deteksi import deteksi
 from .konteks import Konteks
 from .model import muat_model
 
-logger = logging.getLogger("antimbd")
+logger = logging.getLogger("antinyawit")
 _kunci_mulai = threading.Lock()
 BULAN = ["januari", "februari", "maret", "april", "mei", "juni", "juli", "agustus", "september", "oktober", "november", "desember"]
 
