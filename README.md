@@ -46,11 +46,11 @@ Semua tabel memakai Row Level Security dan haknya dicabut dari peran `anon` dan 
 
 ## Skenario demo
 
-1. Masuk sebagai **pengawas**, klik **Muat data demo**, lalu **Periksa transaksi**. Dari 62 transaksi, 12 ditandai.
-2. Buka **Temuan**, pilih *Nasi kotak* (TRX-049). Klik **Ubah usulan**, sunting pertanyaannya, lalu **Setujui perubahan**.
+1. Masuk sebagai **pengawas**, klik **Muat data demo**, lalu **Periksa**. Dari 62 transaksi, 12 ditandai. Batang berwarna pada grafik membuka kasusnya.
+2. Buka **Temuan**, pilih *Nasi kotak* (TRX-049). Klik **Ubah**, sunting pertanyaannya, lalu **Setujui perubahan**.
 3. Buka tab baru dan masuk sebagai **pencatat**. Jawab klarifikasi, isi harga pembanding `39.500`, dan lampirkan gambar atau PDF.
-4. Kembali ke tab pengawas: kasus menjadi *Terjelaskan* dan agen mengusulkan penutupan. Klik **Setujui penutupan**.
-5. Pilih *Brosur* (TRX-052), kasus nota ganda. Teruskan lewat **Ubah usulan**, dengan aksi *Teruskan kasus*.
+4. Kembali ke tab pengawas, tab **Perlu keputusan**: kasus menjadi *Terjelaskan* dan agen mengusulkan penutupan. Klik **Setujui penutupan**.
+5. Pilih *Brosur* (TRX-052), kasus nota ganda. Teruskan lewat **Ubah**, dengan aksi *Teruskan kasus*.
 6. Buka **Jejak audit**, lalu klik **Periksa keutuhan**.
 
 | Kode | Kasus demo |
