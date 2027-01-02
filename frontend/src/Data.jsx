@@ -1,38 +1,87 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { api } from './api.js'
 import { Galat, LihatBerkas, bil, rp, tampilkanToast, tgl, useKirim, useMuat } from './umum.jsx'
 
 const JENIS = { anggaran: 'Anggaran', harga_acuan: 'Harga acuan', penerima: 'Penerima', bukti: 'Bukti', transaksi: 'Transaksi' }
+const PER_HAL = 10
 
-export default function Data({ info, saya }) {
+function buatHalaman(hal, akhir) {
+  if (akhir <= 7) return Array.from({ length: akhir }, (_, i) => i + 1)
+  const daftar = [1]
+  const mulai = Math.max(2, hal - 1)
+  const selesai = Math.min(akhir - 1, hal + 1)
+  if (mulai > 2) daftar.push('…')
+  for (let i = mulai; i <= selesai; i++) daftar.push(i)
+  if (selesai < akhir - 1) daftar.push('…')
+  daftar.push(akhir)
+  return daftar
+}
+
+async function deteksiJenisCsv(berkas) {
+  const potongan = await berkas.slice(0, 4096).text()
+  const kepala = (potongan.split(/\r?\n/, 1)[0] || '').toLowerCase()
+  const kolom = kepala.split(/[,;\t]/).map((s) => s.replace(/^\ufeff/, '').replace(/\W+/g, '_').replace(/^_|_$/g, ''))
+  if (kolom.includes('total_nota')) return 'bukti'
+  if (kolom.includes('jumlah_terdaftar')) return 'penerima'
+  if (kolom.includes('harga') && !kolom.includes('harga_satuan')) return 'harga_acuan'
+  if (kolom.includes('nominal') && kolom.includes('kategori') && !kolom.includes('barang')) return 'anggaran'
+  return 'transaksi'
+}
+
+export default function Data({ saya }) {
   const { data, galat, muat } = useMuat('/data')
   const bukti = useMuat('/bukti')
   const [versi, setVersi] = useState(0)
-  const demo = useKirim()
+  const pilihBerkas = useRef(null)
+  const muatCsv = useKirim()
   const pencatat = saya.peran === 'pencatat'
   const segarkan = async () => { await Promise.all([muat(), bukti.muat()]); setVersi((v) => v + 1) }
+
   if (galat) return <Galat e={galat} ulang={muat} />
   if (!data) return <p>Memuat…</p>
   const perlu = (bukti.data || []).filter((b) => b.status_baca !== 'dikonfirmasi')
-  const muatDemo = () => (!data.jumlah.transaksi || window.confirm('Semua transaksi, temuan, dan klarifikasi saat ini akan diganti dengan data demo. Lanjutkan?'))
-    && demo.kirim(async () => {
-      await api('/demo/muat', { metode: 'POST' })
-      tampilkanToast('Data demo berhasil dimuat.')
+
+  const saatPilihBerkas = (e) => {
+    const berkas = e.target.files?.[0]
+    e.target.value = ''
+    if (!berkas) return
+    muatCsv.kirim(async () => {
+      const jenis = await deteksiJenisCsv(berkas)
+      const form = new FormData()
+      form.append('berkas', berkas)
+      const r = await api(`/unggah/${jenis}`, { form })
+      tampilkanToast(`${r.baris} baris ${JENIS[jenis].toLowerCase()} dari ${berkas.name} berhasil dimuat.`)
       await segarkan()
     })
+  }
+
   return (
     <>
-      <div className="judul">
-        <h1>Data</h1>
-        <div className="baris rapat">
-          {info?.mode_demo && <button onClick={muatDemo} disabled={demo.sibuk}>{demo.sibuk ? 'Memuat…' : 'Muat data demo'}</button>}
-          {!pencatat && data.jumlah.transaksi > 0 && <a className="cta" href="#/pemeriksaan">Jalankan Pemeriksaan →</a>}
+      <div className="judul kepala-halaman">
+        <div>
+          <span className="kicker">Basis Data & Dokumen</span>
+          <h1>Data Pengeluaran</h1>
+          <p className="kecil">Kelola data anggaran, harga acuan, penerima, bukti nota, dan daftar transaksi pengeluaran.</p>
+          <ul className="meta-halaman">
+            <li>Total transaksi: <b>{bil(data.jumlah.transaksi)}</b></li>
+            <li>Nota menunggu konfirmasi: <b>{bil(perlu.length)}</b></li>
+            <li>Sumber: <b>{data.sumber || 'Belum ada berkas'}</b></li>
+          </ul>
+        </div>
+        <div className="baris rapat aksi-kepala">
+          <input ref={pilihBerkas} type="file" accept=".csv,text/csv" hidden onChange={saatPilihBerkas} />
+          <button type="button" onClick={() => pilihBerkas.current?.click()} disabled={muatCsv.sibuk}>{muatCsv.sibuk ? 'Memuat…' : 'Muat data'}</button>
+          {!pencatat && data.jumlah.transaksi > 0 && <a className="cta" href="#/pemeriksaan">Jalankan pemeriksaan →</a>}
         </div>
       </div>
-      <Galat e={demo.galat} />
-      <ul className="jumlah">{Object.entries(JENIS).map(([k, n]) => <li key={k}><b>{bil(data.jumlah[k])}</b> {n.toLowerCase()}</li>)}</ul>
-      {pencatat && <div className="dua"><Unggah kolom={data.kolom} selesai={segarkan} /><Nota selesai={segarkan} /></div>}
-      {perlu.length > 0 && <section><h2>Nota menunggu konfirmasi</h2>
+      <Galat e={muatCsv.galat} />
+      <dl className="metrik-portal" aria-label="Ringkasan jumlah data">
+        {Object.entries(JENIS).map(([k, n]) => (
+          <div key={k}><dt>{n}</dt><dd><b>{bil(data.jumlah[k])}</b><span>baris</span></dd></div>
+        ))}
+      </dl>
+      {pencatat && <div className="dua perforasi"><Unggah kolom={data.kolom} selesai={segarkan} /><Nota selesai={segarkan} /></div>}
+      {perlu.length > 0 && <section className="perforasi"><h2>Nota menunggu konfirmasi</h2>
         {pencatat ? <div className="kartu">{perlu.map((b) => <Konfirmasi key={b.id} b={b} selesai={segarkan} />)}</div> : <p>{perlu.length} nota menunggu konfirmasi pencatat dan belum dipakai dalam pemeriksaan.</p>}
       </section>}
       <Transaksi key={versi} />
@@ -51,7 +100,7 @@ function Unggah({ kolom, selesai }) {
     kirim(async () => { const r = await api(`/unggah/${jenis}`, { form: new FormData(el) }); setPesan(`${r.baris} baris tersimpan.`); tampilkanToast(`${r.baris} baris ${JENIS[jenis].toLowerCase()} tersimpan.`); el.reset(); await selesai() })
   }
   return (
-    <section><h2>Unggah CSV</h2>
+    <section className="panel-bagian"><h2>Unggah CSV</h2>
       <form onSubmit={unggah}>
         <label>Jenis data<select value={jenis} onChange={(e) => setJenis(e.target.value)}>{Object.entries(JENIS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
         <p className="kecil">Kolom wajib: {kolom[jenis].wajib.join(', ')}.{kolom[jenis].opsional.length > 0 && ` Opsional: ${kolom[jenis].opsional.join(', ')}.`}{['anggaran', 'harga_acuan', 'penerima'].includes(jenis) && ' Unggahan baru menggantikan data lama.'}</p>
@@ -74,7 +123,7 @@ function Nota({ selesai }) {
     kirim(async () => { const r = await api('/bukti/gambar', { form: new FormData(el) }); setPesan(r.pesan); tampilkanToast(`Nota ${r.kode} diunggah.`); el.reset(); await selesai() })
   }
   return (
-    <section><h2>Unggah gambar nota</h2>
+    <section className="panel-bagian"><h2>Unggah gambar nota</h2>
       <form onSubmit={unggah}>
         <label>ID bukti<input name="kode" required maxLength={60} placeholder="NOTA-063" /></label>
         <p className="kecil">Samakan dengan kolom id_bukti pada transaksi.</p>
@@ -121,21 +170,46 @@ function Transaksi() {
   const [cari, setCari] = useState('')
   const [kata, setKata] = useState('')
   const [hal, setHal] = useState(1)
-  const { data, galat, muat } = useMuat(`/transaksi?cari=${encodeURIComponent(kata)}&halaman=${hal}`)
-  const akhir = data ? Math.max(1, Math.ceil(data.total / 50)) : 1
+  const apiHal = Math.floor(((hal - 1) * PER_HAL) / 50) + 1
+  const { data, galat, muat } = useMuat(`/transaksi?cari=${encodeURIComponent(kata)}&halaman=${apiHal}`)
+  const akhir = data ? Math.max(1, Math.ceil(data.total / PER_HAL)) : 1
+  const awal = ((hal - 1) * PER_HAL) % 50
+  const baris = data ? data.baris.slice(awal, awal + PER_HAL) : []
+  const dari = data && data.total > 0 ? (hal - 1) * PER_HAL + 1 : 0
+  const sampai = data ? Math.min(data.total, (hal - 1) * PER_HAL + baris.length) : 0
+  const halaman = buatHalaman(hal, akhir)
+
   return (
-    <section><h2>Transaksi</h2>
-      <form className="baris" role="search" onSubmit={(e) => { e.preventDefault(); setHal(1); setKata(cari) }}>
-        <input aria-label="Cari barang, vendor, atau kode" placeholder="Contoh: Nasi kotak" value={cari} onChange={(e) => setCari(e.target.value)} /><button>Cari transaksi</button>
+    <section className="perforasi">
+      <div className="kepala-bagian">
+        <h2>Daftar Transaksi</h2>
+        {data && <span className="kecil hitung-data">{data.total > 0 ? `Menampilkan ${bil(dari)}–${bil(sampai)} dari ${bil(data.total)} transaksi` : '0 transaksi'}{kata ? ` untuk "${kata}"` : ''}</span>}
+      </div>
+      <form className="bilah-saring" role="search" onSubmit={(e) => { e.preventDefault(); setHal(1); setKata(cari) }}>
+        <div className="baris saring-cari">
+          <input aria-label="Cari barang, vendor, atau kode" placeholder="Cari barang, vendor, atau kode (mis. Nasi kotak)" value={cari} onChange={(e) => setCari(e.target.value)} />
+          <button>Cari</button>
+          {kata && <button type="button" onClick={() => { setCari(''); setKata(''); setHal(1) }}>Reset</button>}
+        </div>
       </form>
       <Galat e={galat} ulang={muat} />
       {data && (data.total === 0 ? <p className="hampa">{kata ? 'Tidak ada transaksi yang cocok.' : 'Belum ada transaksi.'}</p> : (
         <>
           <div className="gulir" tabIndex={0} role="region" aria-label="Tabel transaksi"><table>
             <thead><tr><th>Kode</th><th>Tanggal</th><th>Unit kerja</th><th>Barang</th><th className="kanan">Jumlah</th><th className="kanan">Harga satuan</th><th className="kanan">Total</th><th>Vendor</th><th>Bukti</th></tr></thead>
-            <tbody>{data.baris.map((t) => <tr key={t.id}><td>{t.kode}</td><td>{tgl(t.tanggal)}</td><td>{t.unit_kerja}</td><td>{t.barang}</td><td className="kanan">{bil(t.jumlah)} {t.satuan}</td><td className="kanan">{rp(t.harga_satuan)}</td><td className="kanan">{rp(t.total)}</td><td>{t.vendor}</td><td>{t.kode_bukti || 'Tidak ada'}</td></tr>)}</tbody>
+            <tbody>{baris.map((t) => <tr key={t.id}><td>{t.kode}</td><td>{tgl(t.tanggal)}</td><td>{t.unit_kerja}</td><td>{t.barang}</td><td className="kanan">{bil(t.jumlah)} {t.satuan}</td><td className="kanan">{rp(t.harga_satuan)}</td><td className="kanan">{rp(t.total)}</td><td>{t.vendor}</td><td>{t.kode_bukti || 'Tidak ada'}</td></tr>)}</tbody>
           </table></div>
-          {akhir > 1 && <div className="baris rapat"><button disabled={hal === 1} onClick={() => setHal(hal - 1)}>Sebelumnya</button><span>Halaman {hal} dari {akhir}</span><button disabled={hal === akhir} onClick={() => setHal(hal + 1)}>Berikutnya</button></div>}
+          {akhir > 1 && (
+            <nav className="paginasi" aria-label="Navigasi halaman transaksi">
+              <button type="button" disabled={hal === 1} aria-label="Halaman sebelumnya" onClick={() => setHal(hal - 1)}>&lt;</button>
+              {halaman.map((n, i) => (
+                n === '…'
+                  ? <span key={`e-${i}`} className="paginasi-elipsis" aria-hidden="true">…</span>
+                  : <button key={n} type="button" aria-current={n === hal ? 'page' : undefined} onClick={() => setHal(n)}>{n}</button>
+              ))}
+              <button type="button" disabled={hal === akhir} aria-label="Halaman berikutnya" onClick={() => setHal(hal + 1)}>&gt;</button>
+            </nav>
+          )}
         </>
       ))}
     </section>

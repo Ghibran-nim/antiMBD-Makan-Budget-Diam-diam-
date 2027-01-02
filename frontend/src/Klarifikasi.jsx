@@ -17,13 +17,17 @@ export default function Klarifikasi() {
   const lama = data.filter((k) => k.dijawab || k.ditutup)
   return (
     <>
-      <h1>Klarifikasi</h1>
+      <div className="kepala-halaman">
+        <span className="kicker">Tanggapan Pencatat</span>
+        <h1>Klarifikasi</h1>
+        <p className="kecil">Jawab pertanyaan dari pengawas dan sertakan bukti pendukung agar kasus dapat dinilai ulang.</p>
+      </div>
       {!buka.length && <p className="hampa">Tidak ada pertanyaan yang menunggu jawaban.</p>}
       <div className="kartu">{buka.map((k) => <Pertanyaan key={k.id} k={k} selesai={muat} />)}</div>
-      {lama.length > 0 && <><h2>Sudah selesai</h2><ul className="tes">{lama.map((k) => (
+      {lama.length > 0 && <section className="perforasi"><h2>Sudah selesai</h2><ul className="tes">{lama.map((k) => (
         <li key={k.id}><b>{k.transaksi.kode}, {k.transaksi.barang}</b><span>{k.pertanyaan}</span>{k.dijawab ? <span>Jawaban: {k.jawaban}</span> : <span>Kasus ditutup sebelum dijawab.</span>}
           {k.dijawab && <span className="kecil">Dijawab {jam(k.dijawab)}</span>}{k.nama_berkas && <LihatBerkas jalur={`/klarifikasi/${k.id}/berkas`} nama={k.nama_berkas} />}</li>
-      ))}</ul></>}
+      ))}</ul></section>}
     </>
   )
 }

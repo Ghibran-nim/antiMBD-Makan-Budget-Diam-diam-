@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api.js'
 
 const angkaId = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 })
@@ -37,21 +37,25 @@ export function Toast() {
   )
 }
 
-/** Memuat data, dengan pembaruan berkala selama `jeda` diisi. */
+/** Memuat data, dengan pembaruan berkala selama `jeda` diisi. Data lama dipertahankan saat memuat ulang agar posisi scroll tidak melompat. */
 export function useMuat(jalur, jeda) {
   const [data, setData] = useState()
   const [galat, setGalat] = useState('')
+  const urutan = useRef(0)
   const muat = useCallback(async () => {
     if (!jalur) return
+    const id = ++urutan.current
     try {
-      setData(await api(jalur))
-      setGalat('')
+      const hasil = await api(jalur)
+      if (id === urutan.current) {
+        setData(hasil)
+        setGalat('')
+      }
     } catch (e) {
-      setGalat(e.message)
+      if (id === urutan.current) setGalat(e.message)
     }
   }, [jalur])
   useEffect(() => {
-    setData(undefined)
     muat()
   }, [muat])
   useEffect(() => {

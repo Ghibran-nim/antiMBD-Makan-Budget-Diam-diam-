@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from . import aksi, demo, gemini, konfigurasi as k, layanan
 from .audit import catat, periksa_rantai
 from .basisdata import (Bukti, HargaAcuan, Anggaran, Klarifikasi, LogAgen, Pemeriksaan, Penerima, Pengguna,
-                        Persetujuan, Sesi, Temuan, Transaksi, sekarang, siapkan_tabel)
+                        Persetujuan, Sesi, Temuan, Transaksi, Unggahan, sekarang, siapkan_tabel)
 
 from .impor import KOLOM, GalatImpor, angka, impor
 from .keamanan import ambil_db, buat_token, cocok_sandi, pengguna_aktif, wajib_peran
@@ -129,7 +129,9 @@ def muat_demo(p: Pengguna = Depends(pengguna_aktif), db: Session = Depends(ambil
 def data(_: Pengguna = Depends(pengguna_aktif), db: Session = Depends(ambil_db)):
     jumlah = {n: db.scalar(select(func.count(c.id))) for n, c in
               (("anggaran", Anggaran), ("harga_acuan", HargaAcuan), ("penerima", Penerima), ("bukti", Bukti), ("transaksi", Transaksi))}
-    return {"jumlah": jumlah, "kolom": {j: {"wajib": w, "opsional": o} for j, (w, o) in KOLOM.items()}}
+    sumber = (db.scalar(select(Unggahan.nama_berkas).where(Unggahan.jenis == "transaksi").order_by(Unggahan.id.desc()).limit(1))
+              or db.scalar(select(Unggahan.nama_berkas).order_by(Unggahan.id.desc()).limit(1)))
+    return {"jumlah": jumlah, "sumber": sumber, "kolom": {j: {"wajib": w, "opsional": o} for j, (w, o) in KOLOM.items()}}
 
 
 @app.get("/api/transaksi")
@@ -144,7 +146,7 @@ def daftar_transaksi(cari: str = "", halaman: int = Query(1, ge=1), _: Pengguna 
 
 
 @app.post("/api/unggah/{jenis}")
-def unggah(jenis: str, berkas: UploadFile = File(...), p: Pengguna = Depends(pencatat), db: Session = Depends(ambil_db)):
+def unggah(jenis: str, berkas: UploadFile = File(...), p: Pengguna = Depends(pengguna_aktif), db: Session = Depends(ambil_db)):
     if jenis not in KOLOM:
         raise HTTPException(404, "Jenis data tidak dikenal.")
     n = impor(db, jenis, berkas.file.read(k.MAKS_UKURAN_CSV + 1), berkas.filename or "tanpa-nama.csv")
@@ -175,7 +177,7 @@ def daftar_bukti(_: Pengguna = Depends(pengguna_aktif), db: Session = Depends(am
 
 
 @app.post("/api/bukti/gambar")
-def unggah_nota(berkas: UploadFile = File(...), kode: str = Form(..., min_length=1, max_length=60), p: Pengguna = Depends(pencatat),
+def unggah_nota(berkas: UploadFile = File(...), kode: str = Form(..., min_length=1, max_length=60), p: Pengguna = Depends(pengguna_aktif),
                 db: Session = Depends(ambil_db)):
     kode = kode.strip()
     b = db.scalar(select(Bukti).where(Bukti.kode == kode))
@@ -208,7 +210,7 @@ class KonfirmasiNota(BaseModel):
 
 
 @app.post("/api/bukti/{id_}/konfirmasi")
-def konfirmasi_nota(id_: int, d: KonfirmasiNota, p: Pengguna = Depends(pencatat), db: Session = Depends(ambil_db)):
+def konfirmasi_nota(id_: int, d: KonfirmasiNota, p: Pengguna = Depends(pengguna_aktif), db: Session = Depends(ambil_db)):
     b = _ambil(db, Bukti, id_)
     if b.status_baca == "dikonfirmasi":
         raise HTTPException(409, "Nota ini sudah dikonfirmasi.")

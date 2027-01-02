@@ -1,12 +1,15 @@
 """Klien REST Gemini yang tipis: pemanggilan alat, baca nota, dan pencarian harga dengan Google Search grounding."""
 import base64
 import json
+import logging
 import random
 import time
 
 import httpx
 
 from . import konfigurasi as k
+
+logger = logging.getLogger("antimbd")
 
 
 class GalatLLM(Exception):
@@ -60,7 +63,8 @@ class Gemini:
                     rinci = r.json()["error"]["message"][:200]
                 except Exception:
                     rinci = "tanpa keterangan"
-                raise GalatLLM(f"Layanan AI menolak permintaan (HTTP {r.status_code}): {rinci}")
+                logger.warning("Gemini HTTP %s: %s", r.status_code, rinci)
+                raise GalatLLM("Layanan AI sedang tidak dapat digunakan. Silakan coba lagi atau gunakan mode Aturan saja.")
             try:
                 isi = r.json()["candidates"][0]["content"]
                 if isi.get("parts"):

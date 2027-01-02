@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from './api.js'
-import { Galat, KELUARAN, jam, rp, tampilkanToast, useKirim, useMuat } from './umum.jsx'
+import { Galat, KELUARAN, bil, jam, rp, useKirim, useMuat } from './umum.jsx'
+
+const labelMode = (m) => (m === 'llm' ? 'Agen AI + Aturan' : 'Aturan saja')
 
 function hitungSelisih(t) {
   let maks = 0
@@ -21,26 +23,31 @@ function hitungSelisih(t) {
 
 export default function Pemeriksaan({ info }) {
   const [jalan, setJalan] = useState(false)
+  const [bukaRincian, setBukaRincian] = useState(false)
   const { data: p, galat, muat } = useMuat('/pemeriksaan/terakhir', jalan ? 700 : 0)
-  const { data: d, muat: muatData } = useMuat('/data')
+  const { data: d } = useMuat('/data')
   const { data: temuan, muat: muatTemuan } = useMuat('/temuan')
   const [instruksi, setInstruksi] = useState('Periksa data pengeluaran ini.')
   const [mode, setMode] = useState(info.llm_tersedia ? 'llm' : 'aturan')
   const aksi = useKirim()
-  const ujung = useRef()
   useEffect(() => {
     setJalan(p?.status === 'berjalan')
     if (p?.status === 'selesai') muatTemuan()
   }, [p?.status, muatTemuan])
-  useEffect(() => { ujung.current?.scrollTo(0, ujung.current.scrollHeight) }, [p?.log?.length])
+  useEffect(() => {
+    const tekan = (e) => {
+      const tag = e.target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return
+      if (e.altKey && e.shiftKey && e.key.toLowerCase() === 'l') {
+        e.preventDefault()
+        setBukaRincian((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', tekan)
+    return () => window.removeEventListener('keydown', tekan)
+  }, [])
 
   const kosong = d && !d.jumlah.transaksi
-  const muatDemo = () => (kosong || window.confirm('Semua transaksi, temuan, dan klarifikasi saat ini akan diganti dengan data demo. Lanjutkan?'))
-    && aksi.kirim(async () => {
-      await api('/demo/muat', { metode: 'POST' })
-      tampilkanToast('Data demo berhasil dimuat. Siap menjalankan pemeriksaan.')
-      await Promise.all([muat(), muatData(), muatTemuan()])
-    })
   const mulai = (e) => { e.preventDefault(); aksi.kirim(async () => { await api('/pemeriksaan', { badan: { instruksi, mode } }); await muat() }) }
   const lanjut = (m) => aksi.kirim(async () => { await api(`/pemeriksaan/${p.id}/lanjutkan`, { badan: { mode: m } }); await muat() })
 
@@ -49,26 +56,45 @@ export default function Pemeriksaan({ info }) {
   const sedangCariInternet = jalan && (logTerakhir.includes('cari_harga_pasar_internet') || (p?.mode === 'llm' && langkahAktif === 'Selidiki tiap kasus'))
   const selesaiRencana = (p?.rencana || []).filter((r) => r.status === 'selesai').length
   const totalRencana = (p?.rencana || []).length || 5
+  const logTerbaru = p?.log ? [...p.log].reverse() : []
+  const totalKasus = p?.ringkasan?.ditandai || 0
+  const kasusSelesai = (p?.log || []).filter((l) => l.jenis === 'usulan').length
+  const persenProgres = (() => {
+    if (!p || !jalan) return 0
+    if (selesaiRencana < 3) return Math.round((selesaiRencana / 3) * 15)
+    if (totalKasus > 0) return Math.min(96, Math.round(15 + (Math.min(kasusSelesai, totalKasus) / totalKasus) * 80))
+    return Math.min(95, Math.round((selesaiRencana / totalRencana) * 100))
+  })()
+  const labelProgres = totalKasus > 0 && selesaiRencana >= 3
+    ? `Kasus ${Math.min(kasusSelesai, totalKasus)}/${totalKasus} · ${persenProgres}%`
+    : `Tahap ${selesaiRencana}/${totalRencana} · ${persenProgres}%`
 
   return (
     <>
-      <h1>Pemeriksaan</h1>
+      <div className="kepala-halaman">
+        <span className="kicker">Pemeriksaan Pengeluaran</span>
+        <h1>Pemeriksaan</h1>
+        <p className="kecil">Temukan transaksi yang perlu dijelaskan dan kumpulkan buktinya sebelum keputusan pengawas.</p>
+        <ul className="meta-halaman">
+          {d && <li>Data tersedia: <b>{bil(d.jumlah.transaksi)} transaksi</b></li>}
+          <li>Mode pemeriksaan: <b>{labelMode(mode)}</b></li>
+          <li>Sumber data: <b>{info.mode_demo ? 'Paket data sintetis' : 'Data unggahan'}</b></li>
+        </ul>
+      </div>
       <form className="perintah" onSubmit={mulai}>
-        <label htmlFor="ins">Instruksi untuk agen</label>
+        <label htmlFor="ins">Instruksi pemeriksaan</label>
         <div className="baris">
           <input id="ins" value={instruksi} minLength={3} maxLength={500} required onChange={(e) => setInstruksi(e.target.value)} />
-          <button className="utama" disabled={aksi.sibuk || jalan || kosong !== false}>{jalan ? 'Memeriksa…' : 'Periksa transaksi'}</button>
+          <button className="utama" disabled={aksi.sibuk || jalan || kosong !== false}>{jalan ? 'Memeriksa…' : 'Jalankan pemeriksaan'}</button>
         </div>
         <p className="kecil">Sebut nama unit, kategori, atau bulan untuk mempersempit cakupan, misalnya “Periksa Divisi Konsumsi bulan Oktober”.</p>
         <div className="baris rapat">
-          <label className="sebaris">Mode agen
+          <label className="sebaris">Mode pemeriksaan
             <select value={mode} onChange={(e) => setMode(e.target.value)}>
-              <option value="llm" disabled={!info.llm_tersedia}>AI ({info.model_llm || 'belum ada kunci API'})</option>
-              <option value="aturan">Aturan, tanpa AI</option>
+              <option value="llm" disabled={!info.llm_tersedia}>Agen AI + Aturan{!info.llm_tersedia ? ' (kunci API belum aktif)' : ''}</option>
+              <option value="aturan">Aturan saja</option>
             </select>
           </label>
-          {info.mode_demo && <button type="button" onClick={muatDemo} disabled={aksi.sibuk || jalan}>Muat data demo</button>}
-          {d && <span className="kecil">{d.jumlah.transaksi} transaksi tersedia</span>}
         </div>
       </form>
       <Galat e={aksi.galat} />
@@ -76,38 +102,46 @@ export default function Pemeriksaan({ info }) {
       {jalan && (
         <div className="progres-agen" role="status" aria-live="polite">
           <div className="progres-atas">
-            <b><span className="putar-mini" aria-hidden="true" /> {langkahAktif || 'Menjalankan pemeriksaan'}…</b>
-            <span className="kecil">{selesaiRencana}/{totalRencana} tahap{sedangCariInternet ? ' · memanggil alat & pencarian pasar internet' : ''}</span>
+            <b><span className="putar-mini" aria-hidden="true" /> {langkahAktif || 'Menyiapkan pemeriksaan'}…</b>
+            <span className="kecil hitung-data">{labelProgres}{sedangCariInternet ? ' · cek harga pasar' : ''}</span>
           </div>
-          <div className="progres-jalur"><i style={{ width: `${Math.max(12, Math.round((selesaiRencana / totalRencana) * 100))}%` }} /></div>
+          <div className="progres-jalur" aria-hidden="true">
+            <i className={persenProgres === 0 ? 'awal' : ''} style={{ width: `${Math.max(4, persenProgres)}%` }} />
+          </div>
           {logTerakhir && <p className="kecil">{logTerakhir}</p>}
         </div>
       )}
-      {kosong && <p className="hampa">Belum ada transaksi. {info.mode_demo ? 'Muat data demo, atau minta' : 'Minta'} pencatat mengunggah CSV di halaman Data.</p>}
-      {p?.status === 'selesai' && <Hasil p={p} temuan={temuan || []} />}
-      {p && (
-        <div className="dua">
-          <section>
-            <h2>Rencana agen</h2>
-            <ol className="rencana">
-              {p.rencana.map((r) => <li key={r.nama} className={r.status}><b>{r.nama}</b>{r.hasil && <span>{r.hasil}</span>}</li>)}
-            </ol>
-            {p.status === 'gagal' && (
-              <div className="galat" role="alert">
-                <p>{p.galat} Kasus yang sudah diselidiki tetap tersimpan.</p>
-                <button onClick={() => lanjut(p.mode)} disabled={aksi.sibuk}>Coba lagi</button>
-                {p.mode === 'llm' && <button onClick={() => lanjut('aturan')} disabled={aksi.sibuk}>Lanjutkan tanpa AI</button>}
-              </div>
-            )}
-          </section>
-          <section>
-            <h2>Langkah agen</h2>
-            <p className="kecil">Mode {p.mode === 'llm' ? 'AI' : 'aturan'}, dimulai {jam(p.mulai)}</p>
-            <ol className="log" ref={ujung} tabIndex={0} aria-label="Langkah agen">
-              {p.log.map((l) => <li key={l.id} className={l.jenis}><span>{NAMA_LOG[l.jenis] || l.jenis}</span><p>{l.pesan}</p></li>)}
-            </ol>
-          </section>
+      {p?.status === 'gagal' && (
+        <div className="galat" role="alert">
+          <p>{p.galat} Kasus yang sudah selesai tetap tersimpan.</p>
+          <div className="baris rapat">
+            <button onClick={() => lanjut(p.mode)} disabled={aksi.sibuk}>Coba lagi</button>
+            {p.mode === 'llm' && <button onClick={() => lanjut('aturan')} disabled={aksi.sibuk}>Lanjutkan dengan Aturan saja</button>}
+          </div>
         </div>
+      )}
+      {kosong && <p className="hampa">Belum ada transaksi. Siapkan data transaksi terlebih dulu di halaman <a href="#/data">Data</a>.</p>}
+      {p?.status === 'selesai' && <Hasil p={p} temuan={temuan || []} />}
+      {p && bukaRincian && (
+        <section className="perforasi" aria-label="Rincian proses pemeriksaan">
+          <p className="kecil rincian-petunjuk">Rincian proses pemeriksaan ({totalRencana} tahap · {bil(logTerbaru.length)} log) · tekan Alt+Shift+L untuk menutup</p>
+          <div className="dua rincian-proses-isi">
+            <section className="panel-bagian">
+              <h2>Rencana agen</h2>
+              <p className="kecil">{labelMode(p.mode)} · dimulai {jam(p.mulai)}</p>
+              <ol className="rencana">
+                {p.rencana.map((r) => <li key={r.nama} className={r.status}><b>{r.nama}</b>{r.hasil && <span>{r.hasil}</span>}</li>)}
+              </ol>
+            </section>
+            <section className="panel-bagian">
+              <h2>Langkah agen</h2>
+              <p className="kecil">Diurutkan dari langkah terbaru di atas.</p>
+              <ol className="log" tabIndex={0} aria-label="Langkah agen">
+                {logTerbaru.map((l) => <li key={l.id} className={l.jenis}><span>{NAMA_LOG[l.jenis] || l.jenis}</span><p>{l.pesan}</p></li>)}
+              </ol>
+            </section>
+          </div>
+        </section>
       )}
     </>
   )
@@ -124,10 +158,13 @@ function Hasil({ p, temuan }) {
   const perKategori = (k) => aktif.filter((t) => t.keluaran === k).reduce((n, t) => n + t.transaksi.total, 0)
 
   return (
-    <section className="hasil">
+    <section className="hasil panel-bagian">
       <div className="hasil-kepala">
-        <h2>{r.ditandai ? `${r.ditandai} dari ${r.transaksi} transaksi ditandai` : `Tidak ada kasus baru dari ${r.transaksi} transaksi`}</h2>
-        {aktif.length > 0 && <a className="cta" href="#/temuan">Lihat Temuan →</a>}
+        <div>
+          <span className="kicker">Ringkasan Hasil</span>
+          <h2>{r.ditandai ? `${r.ditandai} dari ${r.transaksi} transaksi ditandai` : `Tidak ada kasus baru dari ${r.transaksi} transaksi`}</h2>
+        </div>
+        {aktif.length > 0 && <a className="cta" href="#/temuan">Tinjau temuan →</a>}
       </div>
       {aktif.length > 0 && (
         <dl className="kpi-ringkas">
@@ -151,4 +188,4 @@ function Hasil({ p, temuan }) {
   )
 }
 
-export const NAMA_LOG = { rencana: 'Rencana', alat: 'Alat', usulan: 'Usulan', pagar: 'Pagar', galat: 'Galat', aksi: 'Aksi', keputusan: 'Keputusan', jawaban: 'Jawaban', instruksi: 'Instruksi', data: 'Data' }
+export const NAMA_LOG = { rencana: 'Tahap', alat: 'Alat', usulan: 'Usulan', pagar: 'Pagar', galat: 'Galat', aksi: 'Aksi', keputusan: 'Keputusan', jawaban: 'Jawaban', instruksi: 'Instruksi', data: 'Data' }

@@ -27,7 +27,7 @@ DATABASE_URL = _url_db()
 SECRET_KEY = os.getenv("SECRET_KEY") or secrets.token_hex(32)
 MODE_DEMO = _bool("MODE_DEMO", True)
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 GEMINI_URL = os.getenv("GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
 ASAL_CORS = [a.strip() for a in os.getenv("ASAL_CORS", "").split(",") if a.strip()]
 

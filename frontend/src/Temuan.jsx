@@ -33,13 +33,22 @@ export default function Temuan({ param, info }) {
   const kembali = () => document.querySelector('.daftar [aria-current=true]')?.focus()
   return (
     <>
-      <div className="judul">
+      <div className="kepala-halaman">
+        <span className="kicker">Tinjauan Pengawas</span>
         <h1>Temuan</h1>
+        <p className="kecil">Periksa bukti penyelidikan agen dan tetapkan tindakan untuk setiap transaksi yang ditandai.</p>
+        <ul className="meta-halaman">
+          <li>Temuan terbuka: <b>{bil(lihat('aktif').length)} kasus</b></li>
+          <li>Nilai pada filter aktif: <b>{jumlah(daftar)}</b></li>
+        </ul>
+      </div>
+      <div className="bilah-saring">
         <div className="saring" role="group" aria-label="Saring temuan">
           {[['aktif', 'Terbuka'], ...URUTAN.filter(Boolean).map((k) => [k, KELUARAN[k]]), ['ditutup', 'Ditutup']].map(([k, n]) => (
             <button key={k} aria-pressed={saring === k} onClick={() => { setSaring(k); setPilih(null) }}>{n} <span>{lihat(k).length}</span></button>
           ))}
         </div>
+        <span className="kecil hitung-data">{bil(daftar.length)} temuan · total {jumlah(daftar)}</span>
       </div>
       <div className="temuan">
         <div className="daftar">
@@ -59,7 +68,7 @@ export default function Temuan({ param, info }) {
           ))}
           {!daftar.length && <p className="hampa">Tidak ada temuan di sini.</p>}
         </div>
-        {aktif && <Rinci key={aktif.id} id={aktif.id} info={info} berubah={muat} kembali={kembali} ambangModel={ev?.deteksi?.ambang} />}
+        {aktif && <Rinci id={aktif.id} info={info} berubah={muat} kembali={kembali} ambangModel={ev?.deteksi?.ambang} />}
       </div>
     </>
   )
@@ -139,13 +148,7 @@ function Rinci({ id, info, berubah, kembali, ambangModel }) {
               <span className="no" aria-hidden="true">✓</span>
               <div className="langkah-isi">
                 <p className="langkah-kepala"><b>Kesimpulan agen</b><i className={`nilai ${{ terjelaskan: 'wajar', butuh_bukti: 'data_kurang', perlu_ditinjau: 'janggal' }[t.keluaran] || ''}`}>{KELUARAN[t.keluaran] || 'Belum selesai'}</i></p>
-              </div>
-            </li>
-            <li className={`langkah gerbang${menunggu.length ? ' menunggu' : ''}`}>
-              <span className="no" aria-hidden="true">→</span>
-              <div className="langkah-isi">
-                <p className="langkah-kepala"><b>Gerbang persetujuan pengawas</b></p>
-                <p className="kecil">{menunggu.length ? `${menunggu.length} usulan aksi siap diputuskan di panel kanan →` : 'Tidak ada usulan agen yang menunggu keputusan.'}</p>
+                <p className="kecil">{menunggu.length ? `Tahap penyelidikan selesai · ${menunggu.length} usulan diteruskan ke panel keputusan pengawas.` : 'Tahap penyelidikan selesai.'}</p>
               </div>
             </li>
           </ol>
@@ -153,10 +156,10 @@ function Rinci({ id, info, berubah, kembali, ambangModel }) {
       )}
 
       <aside className="putusan">
-        <h3 tabIndex={-1}>Keputusan Anda</h3>
+        <h3 tabIndex={-1}>Keputusan Pengawas</h3>
         {menunggu.length > 0 && (
-          <div className="hitl" role="status">
-            <span className="lencana"><i aria-hidden="true" />Menunggu persetujuan pengawas</span>
+          <div className="inset-panel" role="status">
+            <p className="inset-judul">Menunggu persetujuan pengawas</p>
             <p>Agen hanya mengusulkan. Tidak ada aksi yang dijalankan sebelum Anda menyetujui, mengubah, atau menolak.</p>
           </div>
         )}
